@@ -1,0 +1,104 @@
+import { Router } from 'express';
+import {
+  getAdminOverview,
+  createServiceZone,
+  toggleServiceZone,
+  createZoneService,
+  updatePartnerAdmin,
+  processPayoutAdmin,
+  listPartners,
+  updatePartnerProfile,
+  updateService,
+  updateServiceZone,
+  archiveServiceZone,
+  getAdminBookings,
+  getAdminBookingDetails,
+  getAdminBookingTracking,
+  getAdminBookingStatusHistory,
+  recordPartnerCashSettlement,
+  getAdminTaxReport,
+  getAvailableReassignmentPartners,
+  reassignAdminBooking,
+} from '../controllers/adminController.js';
+
+import {
+  requireSuperAdmin,
+  requireAdminOrZonal,
+  attachZoneScope,
+} from '../middleware/adminScope.js';
+
+import {
+  listZonalAdmins,
+  createZonalAdmin,
+  updateZonalAdmin,
+  deleteZonalAdmin,
+} from '../controllers/zonalAdminController.js';
+
+import { requireAuth } from '../middleware/authMiddleware.js';
+
+const router = Router();
+
+// All admin/zonal routes require a valid authenticated user
+router.use(requireAuth);
+
+// =====================================================
+// SHARED: SUPER ADMIN + ZONAL ADMIN (Zone-Scoped)
+// =====================================================
+router.get('/overview', requireAdminOrZonal, attachZoneScope, getAdminOverview);
+router.patch('/partners/:partnerId', requireAdminOrZonal, attachZoneScope, updatePartnerAdmin);
+router.post(
+  '/partners/:partnerId/cash-settlement',
+  requireAdminOrZonal,
+  attachZoneScope,
+  recordPartnerCashSettlement
+);
+
+// Booking management & live partner tracking
+router.get('/bookings', requireAdminOrZonal, attachZoneScope, getAdminBookings);
+router.get('/bookings/:bookingId', requireAdminOrZonal, attachZoneScope, getAdminBookingDetails);
+router.get('/bookings/:bookingId/tracking', requireAdminOrZonal, attachZoneScope, getAdminBookingTracking);
+router.get(
+  '/bookings/:bookingId/status-history',
+  requireAdminOrZonal,
+  attachZoneScope,
+  getAdminBookingStatusHistory
+);
+router.get(
+  '/bookings/:bookingId/available-partners',
+  requireAdminOrZonal,
+  attachZoneScope,
+  getAvailableReassignmentPartners
+);
+router.post(
+  '/bookings/:bookingId/reassign',
+  requireAdminOrZonal,
+  attachZoneScope,
+  reassignAdminBooking
+);
+
+// =====================================================
+// SUPER ADMIN ONLY
+// =====================================================
+// Zonal Admin lifecycle & zone allotment
+router.get('/zonal-admins', requireSuperAdmin, listZonalAdmins);
+router.post('/zonal-admins', requireSuperAdmin, createZonalAdmin);
+router.patch('/zonal-admins/:userId', requireSuperAdmin, updateZonalAdmin);
+router.delete('/zonal-admins/:userId', requireSuperAdmin, deleteZonalAdmin);
+
+// Service zones & catalog management
+router.post('/zones', requireSuperAdmin, createServiceZone);
+router.patch('/zones/:zoneId/toggle', requireSuperAdmin, toggleServiceZone);
+router.put('/zones/:zoneId', requireSuperAdmin, updateServiceZone);
+router.delete('/zones/:zoneId', requireSuperAdmin, archiveServiceZone);
+router.post('/services', requireSuperAdmin, createZoneService);
+router.patch('/services/:id', requireSuperAdmin, updateService);
+
+// Legacy/alternate partner routes
+router.get('/partners', requireSuperAdmin, listPartners);
+router.patch('/partners/:id', requireSuperAdmin, updatePartnerProfile);
+
+// Global Tax / ITR & Payout settlement
+router.get('/tax-report', requireSuperAdmin, getAdminTaxReport);
+router.patch('/payouts/:payoutId', requireSuperAdmin, processPayoutAdmin);
+
+export default router;
