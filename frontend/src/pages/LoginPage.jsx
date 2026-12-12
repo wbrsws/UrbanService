@@ -199,287 +199,379 @@ export default function LoginPage({ onAuthSuccess }) {
     }
   };
 
+  const fieldSx = {
+    '& .MuiOutlinedInput-root': { borderRadius: 2.25, bgcolor: '#fff' },
+    '& .MuiInputLabel-root': { color: '#64748b' },
+  };
+  const primaryButtonSx = {
+    minHeight: 48, borderRadius: 2.25, textTransform: 'none', fontWeight: 800,
+    fontSize: 15, bgcolor: '#56006b', boxShadow: 'none',
+    '&:hover': { bgcolor: '#b60cea', boxShadow: '0 6px 16px rgba(249,115,22,0.2)' },
+  };
+  const secondaryButtonSx = { textTransform: 'none', fontWeight: 700, color: '#64748b' };
+
   return (
-    <Container maxWidth="sm" sx={{ py: 6 }}>
-      <Paper variant="outlined" sx={{ p: 4, borderRadius: 2 }}>
-        <Typography variant="h5" fontWeight={700} gutterBottom>
-          UrbanService Account
-        </Typography>
-        <Typography variant="body2" color="text.secondary" mb={3}>
-          Sign in as a Customer, Service Partner, or Admin.
-        </Typography>
+    <Box
+      sx={{
+        minHeight: '100vh',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        py: { xs: 2, sm: 4 },
+        px: { xs: 1.5, sm: 2 },
+        background: 'linear-gradient(135deg, #f5f7fb 0%, #fff7ed 100%)',
+      }}
+    >
+      <Container maxWidth="sm" disableGutters>
+        <Box sx={{ textAlign: 'center', mb: { xs: 2.5, sm: 3.5 } }}>
+          {/*<Box
+            sx={{
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              width: 52,
+              height: 52,
+              borderRadius: 3,
+              bgcolor: '#f97316',
+              color: '#fff',
+              fontSize: 25,
+              fontWeight: 900,
+              boxShadow: '0 8px 22px rgba(249,115,22,0.24)',
+              mb: 1.5,
+            }}
+          >
+            U
+          </Box>*/}
+          <Typography
+            variant="h4"
+            sx={{
+              color: '#17212b',
+              fontWeight: 850,
+              letterSpacing: '-0.8px',
+              fontSize: { xs: '1.7rem', sm: '2rem' },
+            }}
+          >
+            UrbanService
+          </Typography>
+          <Typography variant="body2" sx={{ color: '#64748b', mt: 0.75 }}>
+            Reliable services. Right where you need them.
+          </Typography>
+        </Box>
 
-        <Tabs
-          value={tab}
-          onChange={(_, v) => {
-            setTab(v);
-            setError('');
-            setSuccessMsg('');
-            if (v === 0) setAuthMode('LOGIN');
+        <Paper
+          elevation={0}
+          sx={{
+            overflow: 'hidden',
+            border: '1px solid #e8edf3',
+            borderRadius: { xs: 3, sm: 4 },
+            bgcolor: '#fff',
+            boxShadow: '0 18px 55px rgba(31, 41, 55, 0.09)',
           }}
-          sx={{ mb: 3 }}
         >
-          <Tab label="Login" />
-          <Tab label="Create Account" />
-        </Tabs>
-
-        {error && (
-          <Alert severity="error" sx={{ mb: 2 }}>
-            {error}
-          </Alert>
-        )}
-
-        {successMsg && (
-          <Alert severity="success" sx={{ mb: 2 }}>
-            {successMsg}
-          </Alert>
-        )}
-
-        {tab === 0 && authMode === 'LOGIN' && (
-          <Box component="form" onSubmit={handleLogin}>
-            <Stack spacing={2}>
-              <TextField
-                label="Email or Phone Number"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                required
-                fullWidth
-              />
-              <TextField
-                label="Password"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                fullWidth
-              />
-
-              <Box display="flex" justifyContent="flex-end">
-                <Link
-                  component="button"
-                  type="button"
-                  variant="body2"
-                  underline="hover"
-                  onClick={() => {
-                    setError('');
-                    setSuccessMsg('');
-                    setResetIdentifier(identifier);
-                    setAuthMode('FORGOT_REQUEST');
-                  }}
-                >
-                  Forgot password?
-                </Link>
-              </Box>
-
-              <Button
-                type="submit"
-                variant="contained"
-                size="large"
-                disabled={submitting}
-              >
-                {submitting ? 'Signing in...' : 'Login'}
-              </Button>
-            </Stack>
+          <Box sx={{ px: { xs: 2.5, sm: 4 }, pt: { xs: 3, sm: 4 }, pb: 2 }}>
+            <Typography
+              variant="h5"
+              sx={{ color: '#17212b', fontWeight: 800, letterSpacing: '-0.4px' }}
+            >
+              {tab === 1
+                ? 'Create your account'
+                : authMode === 'LOGIN'
+                  ? 'Welcome back'
+                  : authMode === 'FORGOT_REQUEST'
+                    ? 'Reset your password'
+                    : 'Create a new password'}
+            </Typography>
+            <Typography variant="body2" sx={{ color: '#64748b', mt: 0.75 }}>
+              {tab === 1
+                ? 'Join UrbanService as a customer or service partner.'
+                : authMode === 'LOGIN'
+                  ? 'Sign in to continue to your UrbanService account.'
+                  : authMode === 'FORGOT_REQUEST'
+                    ? 'We will send a reset code to your registered contact.'
+                    : 'Enter the reset code and choose a new password.'}
+            </Typography>
           </Box>
-        )}
 
-        {tab === 0 && authMode === 'FORGOT_REQUEST' && (
-          <Box component="form" onSubmit={handleRequestReset}>
-            <Stack spacing={2}>
-              <Typography variant="body2" color="text.secondary">
-                Enter your registered email or phone number to receive a reset
-                code.
-              </Typography>
-              <TextField
-                label="Registered Email or Phone Number"
-                value={resetIdentifier}
-                onChange={(e) => setResetIdentifier(e.target.value)}
-                required
-                fullWidth
-              />
-              <Button
-                type="submit"
-                variant="contained"
-                size="large"
-                disabled={submitting}
-              >
-                {submitting ? 'Sending code...' : 'Send Reset Code'}
-              </Button>
-              <Button
-                type="button"
-                variant="text"
-                onClick={() => {
-                  setError('');
-                  setSuccessMsg('');
-                  setAuthMode('LOGIN');
-                }}
-              >
-                Back to Login
-              </Button>
-            </Stack>
-          </Box>
-        )}
+          <Tabs
+            value={tab}
+            variant="fullWidth"
+            onChange={(_, v) => {
+              setTab(v);
+              setError('');
+              setSuccessMsg('');
+              if (v === 0) setAuthMode('LOGIN');
+            }}
+            sx={{
+              px: { xs: 2.5, sm: 4 },
+              borderBottom: '1px solid #edf0f4',
+              '& .MuiTab-root': {
+                minHeight: 48,
+                textTransform: 'none',
+                fontWeight: 700,
+                color: '#64748b',
+              },
+              '& .Mui-selected': { color: '#bb0fa4' },
+              '& .MuiTabs-indicator': {
+                height: 3,
+                borderRadius: '3px 3px 0 0',
+                bgcolor: '#e00dcf',
+              },
+            }}
+          >
+            <Tab label="Sign in" />
+            <Tab label="Create account" />
+          </Tabs>
 
-        {tab === 0 && authMode === 'FORGOT_RESET' && (
-          <Box component="form" onSubmit={handleResetPassword}>
-            <Stack spacing={2}>
-              <TextField
-                label="Registered Email or Phone Number"
-                value={resetIdentifier}
-                onChange={(e) => setResetIdentifier(e.target.value)}
-                required
-                fullWidth
-              />
-              <TextField
-                label="Reset Code / OTP"
-                value={resetOtp}
-                onChange={(e) => setResetOtp(e.target.value)}
-                required
-                fullWidth
-              />
-              <TextField
-                label="New Password (min 6 characters)"
-                type="password"
-                value={newPassword}
-                onChange={(e) => setNewPassword(e.target.value)}
-                required
-                fullWidth
-              />
-              <TextField
-                label="Confirm New Password"
-                type="password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-                fullWidth
-              />
-              <Button
-                type="submit"
-                variant="contained"
-                size="large"
-                disabled={submitting}
-              >
-                {submitting ? 'Resetting password...' : 'Reset Password'}
-              </Button>
-              <Button
-                type="button"
-                variant="text"
-                onClick={() => {
-                  setError('');
-                  setSuccessMsg('');
-                  setAuthMode('LOGIN');
-                }}
-              >
-                Back to Login
-              </Button>
-            </Stack>
-          </Box>
-        )}
+          <Box sx={{ px: { xs: 2.5, sm: 4 }, py: { xs: 2.5, sm: 3.5 } }}>
+            {error && (
+              <Alert severity="error" sx={{ mb: 2.5, borderRadius: 2 }}>
+                {error}
+              </Alert>
+            )}
+            {successMsg && (
+              <Alert severity="success" sx={{ mb: 2.5, borderRadius: 2 }}>
+                {successMsg}
+              </Alert>
+            )}
 
-        {tab === 1 && (
-          <Box component="form" onSubmit={handleRegister}>
-            <Stack spacing={2}>
-              <TextField
-                label="Full Name"
-                value={fullName}
-                onChange={(e) => setFullName(e.target.value)}
-                required
-                fullWidth
-              />
-              <TextField
-                label="Email Address"
-                type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                required
-                fullWidth
-              />
-              <TextField
-                label="Phone Number"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                required
-                fullWidth
-              />
-              <TextField
-                label="Password (min 6 characters)"
-                type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                required
-                fullWidth
-              />
-              <TextField
-                select
-                label="Account Role"
-                value={role}
-                onChange={(e) => setRole(e.target.value)}
-                fullWidth
-              >
-                <MenuItem value="CUSTOMER">Customer</MenuItem>
-                <MenuItem value="PARTNER">Service Partner</MenuItem>
-              </TextField>
-
-              {role === 'PARTNER' && (
-                <>
+            {tab === 0 && authMode === 'LOGIN' && (
+              <Box component="form" onSubmit={handleLogin}>
+                <Stack spacing={2.25}>
                   <TextField
-                    select
-                    label="Primary Service Category"
-                    value={skill}
-                    onChange={(e) => setSkill(e.target.value)}
+                    label="Email or phone number"
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
                     required
                     fullWidth
-                  >
-                    {PARTNER_CATEGORIES.map((cat) => (
-                      <MenuItem key={cat} value={cat}>
-                        {cat}
-                      </MenuItem>
-                    ))}
-                  </TextField>
-
-                  <TextField
-                    select
-                    label="Service Zone"
-                    value={zoneId}
-                    onChange={(e) => setZoneId(e.target.value)}
-                    required
-                    fullWidth
-                    helperText={
-                      zones.length === 0
-                        ? 'No active zones loaded yet'
-                        : 'Select your operating zone'
-                    }
-                  >
-                    {zones.map((z) => (
-                      <MenuItem key={z.id} value={z.id}>
-                        {z.zone_name} ({z.city})
-                      </MenuItem>
-                    ))}
-                  </TextField>
-
-                  <TextField
-                    label="Experience (Years)"
-                    type="number"
-                    value={experienceYears}
-                    onChange={(e) => setExperienceYears(e.target.value)}
-                    inputProps={{ min: 0, max: 50 }}
-                    fullWidth
+                    autoComplete="username"
+                    sx={fieldSx}
                   />
-                </>
-              )}
+                  <TextField
+                    label="Password"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    fullWidth
+                    autoComplete="current-password"
+                    sx={fieldSx}
+                  />
+                  <Box sx={{ display: 'flex', justifyContent: 'flex-end', mt: -0.5 }}>
+                    <Link
+                      component="button"
+                      type="button"
+                      underline="hover"
+                      onClick={() => {
+                        setError('');
+                        setSuccessMsg('');
+                        setResetIdentifier(identifier);
+                        setAuthMode('FORGOT_REQUEST');
+                      }}
+                      sx={{ color: '#9e0f63', fontSize: 13, fontWeight: 700 }}
+                    >
+                      Forgot password?
+                    </Link>
+                  </Box>
+                  <Button type="submit" variant="contained" size="large" disabled={submitting} sx={primaryButtonSx}>
+                    {submitting ? 'Signing in...' : 'Sign in'}
+                  </Button>
+                </Stack>
+              </Box>
+            )}
 
-              <Button
-                type="submit"
-                variant="contained"
-                size="large"
-                disabled={submitting}
-              >
-                {submitting ? 'Creating Account...' : 'Register'}
-              </Button>
-            </Stack>
+            {tab === 0 && authMode === 'FORGOT_REQUEST' && (
+              <Box component="form" onSubmit={handleRequestReset}>
+                <Stack spacing={2.25}>
+                  <Typography variant="body2" color="text.secondary">
+                    Enter your registered email address or phone number to receive a reset code.
+                  </Typography>
+                  <TextField
+                    label="Registered email or phone number"
+                    value={resetIdentifier}
+                    onChange={(e) => setResetIdentifier(e.target.value)}
+                    required
+                    fullWidth
+                    sx={fieldSx}
+                  />
+                  <Button type="submit" variant="contained" size="large" disabled={submitting} sx={primaryButtonSx}>
+                    {submitting ? 'Sending code...' : 'Send reset code'}
+                  </Button>
+                  <Button type="button" color="inherit" onClick={() => { setError(''); setSuccessMsg(''); setAuthMode('LOGIN'); }} sx={secondaryButtonSx}>
+                    Back to sign in
+                  </Button>
+                </Stack>
+              </Box>
+            )}
+
+            {tab === 0 && authMode === 'FORGOT_RESET' && (
+              <Box component="form" onSubmit={handleResetPassword}>
+                <Stack spacing={2}>
+                  <TextField
+                    label="Registered email or phone number"
+                    value={resetIdentifier}
+                    onChange={(e) => setResetIdentifier(e.target.value)}
+                    required
+                    fullWidth
+                    sx={fieldSx}
+                  />
+                  <TextField
+                    label="Reset code / OTP"
+                    value={resetOtp}
+                    onChange={(e) => setResetOtp(e.target.value)}
+                    required
+                    fullWidth
+                    sx={fieldSx}
+                  />
+                  <TextField
+                    label="New password (minimum 6 characters)"
+                    type="password"
+                    value={newPassword}
+                    onChange={(e) => setNewPassword(e.target.value)}
+                    required
+                    fullWidth
+                    autoComplete="new-password"
+                    sx={fieldSx}
+                  />
+                  <TextField
+                    label="Confirm new password"
+                    type="password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                    fullWidth
+                    autoComplete="new-password"
+                    sx={fieldSx}
+                  />
+                  <Button type="submit" variant="contained" size="large" disabled={submitting} sx={primaryButtonSx}>
+                    {submitting ? 'Resetting password...' : 'Reset password'}
+                  </Button>
+                  <Button type="button" color="inherit" onClick={() => { setError(''); setSuccessMsg(''); setAuthMode('LOGIN'); }} sx={secondaryButtonSx}>
+                    Back to sign in
+                  </Button>
+                </Stack>
+              </Box>
+            )}
+
+            {tab === 1 && (
+              <Box component="form" onSubmit={handleRegister}>
+                <Stack spacing={2}>
+                  <TextField
+                    label="Full name"
+                    value={fullName}
+                    onChange={(e) => setFullName(e.target.value)}
+                    required
+                    fullWidth
+                    autoComplete="name"
+                    sx={fieldSx}
+                  />
+                  <TextField
+                    label="Email address"
+                    type="email"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                    required
+                    fullWidth
+                    autoComplete="email"
+                    sx={fieldSx}
+                  />
+                  <TextField
+                    label="Phone number"
+                    value={phone}
+                    onChange={(e) => setPhone(e.target.value)}
+                    required
+                    fullWidth
+                    autoComplete="tel"
+                    sx={fieldSx}
+                  />
+                  <TextField
+                    label="Password (minimum 6 characters)"
+                    type="password"
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    required
+                    fullWidth
+                    autoComplete="new-password"
+                    sx={fieldSx}
+                  />
+                  <TextField
+                    select
+                    label="Account type"
+                    value={role}
+                    onChange={(e) => setRole(e.target.value)}
+                    fullWidth
+                    sx={fieldSx}
+                  >
+                    <MenuItem value="CUSTOMER">Customer</MenuItem>
+                    <MenuItem value="PARTNER">Service partner</MenuItem>
+                  </TextField>
+
+                  {role === 'PARTNER' && (
+                    <>
+                      <Box sx={{ pt: 0.5 }}>
+                        <Typography variant="subtitle2" sx={{ color: '#334155', fontWeight: 800, mb: 0.5 }}>
+                          Partner details
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          Tell us which service you provide and where you operate.
+                        </Typography>
+                      </Box>
+                      <TextField
+                        select
+                        label="Primary service category"
+                        value={skill}
+                        onChange={(e) => setSkill(e.target.value)}
+                        required
+                        fullWidth
+                        sx={fieldSx}
+                      >
+                        {PARTNER_CATEGORIES.map((cat) => (
+                          <MenuItem key={cat} value={cat}>{cat}</MenuItem>
+                        ))}
+                      </TextField>
+                      <TextField
+                        select
+                        label="Service zone"
+                        value={zoneId}
+                        onChange={(e) => setZoneId(e.target.value)}
+                        required
+                        fullWidth
+                        helperText={zones.length === 0 ? 'No active zones loaded yet' : 'Select your operating zone'}
+                        sx={fieldSx}
+                      >
+                        {zones.map((z) => (
+                          <MenuItem key={z.id} value={z.id}>
+                            {z.zone_name} ({z.city})
+                          </MenuItem>
+                        ))}
+                      </TextField>
+                      <TextField
+                        label="Experience (years)"
+                        type="number"
+                        value={experienceYears}
+                        onChange={(e) => setExperienceYears(e.target.value)}
+                        inputProps={{ min: 0, max: 50 }}
+                        fullWidth
+                        sx={fieldSx}
+                      />
+                    </>
+                  )}
+
+                  <Button type="submit" variant="contained" size="large" disabled={submitting} sx={{ ...primaryButtonSx, mt: 1 }}>
+                    {submitting ? 'Creating account...' : 'Create account'}
+                  </Button>
+                </Stack>
+              </Box>
+            )}
           </Box>
-        )}
-      </Paper>
-    </Container>
+        </Paper>
+        <Typography
+          variant="caption"
+          sx={{ display: 'block', textAlign: 'center', color: '#94a3b8', mt: 2.5, px: 1 }}
+        >
+          By continuing, you agree to use UrbanService responsibly.
+        </Typography>
+      </Container>
+    </Box>
   );
+
 }
