@@ -12,7 +12,11 @@ import {
   MenuItem,
   Box,
   Link,
+  Dialog,
+  IconButton,
 } from '@mui/material';
+
+import CloseIcon from '@mui/icons-material/Close';
 import axiosClient from '../api/axiosClient';
 
 const PARTNER_CATEGORIES = [
@@ -25,7 +29,14 @@ const PARTNER_CATEGORIES = [
   'Hair & Makeup',
 ];
 
-export default function LoginPage({ onAuthSuccess }) {
+export default function LoginPage({
+  onAuthSuccess,
+  open = true,
+  onClose,
+}) {
+  const handleClose = () => {
+    onClose?.();
+  };
   const [tab, setTab] = useState(0); // 0 = Login, 1 = Register
   const [authMode, setAuthMode] = useState('LOGIN'); // 'LOGIN' | 'FORGOT_REQUEST' | 'FORGOT_RESET'
 
@@ -209,19 +220,96 @@ export default function LoginPage({ onAuthSuccess }) {
     '&:hover': { bgcolor: '#b60cea', boxShadow: '0 6px 16px rgba(249,115,22,0.2)' },
   };
   const secondaryButtonSx = { textTransform: 'none', fontWeight: 700, color: '#64748b' };
-
+  const dialogHeight =
+  tab === 1
+    ? role === 'PARTNER'
+      ? 760
+      : 620
+    : authMode === 'FORGOT_RESET'
+      ? 570
+      : authMode === 'FORGOT_REQUEST'
+        ? 400
+        : 440;
   return (
-    <Box
-      sx={{
-        minHeight: '100vh',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        py: { xs: 2, sm: 4 },
-        px: { xs: 1.5, sm: 2 },
-        background: 'linear-gradient(135deg, #f5f7fb 0%, #fff7ed 100%)',
-      }}
-    >
+  <Dialog
+  open={open}
+  onClose={handleClose}
+  fullWidth
+  maxWidth="sm"
+  scroll="paper"
+  PaperProps={{
+    sx: {
+      width: '100%',
+      height: {
+        xs: 'auto',
+        sm: `min(${dialogHeight}px, 90vh)`,
+      },
+      maxHeight: {
+        xs: 'calc(100dvh - 16px)',
+        sm: '90vh',
+      },
+      minHeight: 0,
+      m: { xs: 1, sm: 2 },
+      borderRadius: { xs: 3, sm: 4 },
+      display: 'flex',
+      flexDirection: 'column',
+      overflow: 'hidden',
+      transition: 'height 0.3s ease',
+      boxShadow: '0 24px 80px rgba(0,0,0,0.25)',
+    },
+  }}
+  sx={{
+    '& .MuiDialog-container': {
+      alignItems: 'center',
+    },
+    '& .MuiBackdrop-root': {
+      backgroundColor: 'rgba(15, 23, 42, 0.68)',
+      backdropFilter: 'blur(4px)',
+    },
+  }}
+>
+   <Box
+  sx={{
+    position: 'relative',
+    width: '100%',
+    flex: 1,
+    minHeight: 0,
+    overflowY: 'auto',
+    overflowX: 'hidden',
+    px: { xs: 1.5, sm: 2 },
+    py: { xs: 2, sm: 3 },
+    scrollbarWidth: 'thin',
+    '&::-webkit-scrollbar': {
+      width: '5px',
+    },
+    '&::-webkit-scrollbar-thumb': {
+      backgroundColor: '#cbd5e1',
+      borderRadius: 5,
+    },
+  }}
+>
+      {/* Close button */}
+      <IconButton
+        onClick={handleClose}
+        aria-label="Close login popup"
+        sx={{
+          position: 'absolute',
+          top: 12,
+          right: 12,
+          zIndex: 10,
+          bgcolor: '#f1f5f9',
+          color: '#475569',
+          width: 36,
+          height: 36,
+          '&:hover': {
+            bgcolor: '#fee2e2',
+            color: '#dc2626',
+          },
+        }}
+      >
+        <CloseIcon fontSize="small" />
+      </IconButton>
+
       <Container maxWidth="sm" disableGutters>
         <Box sx={{ textAlign: 'center', mb: { xs: 2.5, sm: 3.5 } }}>
           {/*<Box
@@ -570,8 +658,9 @@ export default function LoginPage({ onAuthSuccess }) {
         >
           By continuing, you agree to use UrbanService responsibly.
         </Typography>
-      </Container>
+       </Container>
     </Box>
+  </Dialog>
   );
 
 }
