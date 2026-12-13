@@ -2263,17 +2263,7 @@ export async function cancelAdminBooking(req, res, next) {
       });
     }
 
-    // Validate administrator zone scope.
-    const isGlobal = req.zoneScope?.isGlobal !== false;
-    const zoneIds = Array.isArray(req.zoneScope?.zoneIds)
-      ? req.zoneScope.zoneIds.map(Number)
-      : [];
 
-    if (!isGlobal && zoneIds.length === 0) {
-      return res.status(403).json({
-        error: 'No service zones are allotted to your account.',
-      });
-    }
 
     await client.query('BEGIN');
     transactionStarted = true;
@@ -2305,15 +2295,7 @@ export async function cancelAdminBooking(req, res, next) {
 
     const booking = bookingResult.rows[0];
 
-    // Enforce zone-level access using the booking's actual zone.
-    if (!isGlobal && !zoneIds.includes(Number(booking.zone_id))) {
-      await client.query('ROLLBACK');
-      transactionStarted = false;
 
-      return res.status(403).json({
-        error: 'This booking is outside your allotted service zones.',
-      });
-    }
 
     const cancellableStatuses = [
       'PENDING_ASSIGNMENT',
