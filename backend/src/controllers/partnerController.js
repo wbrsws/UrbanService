@@ -499,7 +499,7 @@ export async function completeJobWithOtp(req, res, next) {
         s.category AS service_category,
         COALESCE(s.sac_code, '9985') AS sac_code,
         COALESCE(s.is_sec_9_5, FALSE) AS service_is_sec_9_5,
-        COALESCE(s.service_gst_rate, 18) AS service_gst_rate,
+        COALESCE(s.service_gst_rate, 5) AS service_gst_rate,
         COALESCE(pp.commission_rate, 10) AS commission_rate,
         pp.wallet_balance,
         cu.full_name AS customer_name,
