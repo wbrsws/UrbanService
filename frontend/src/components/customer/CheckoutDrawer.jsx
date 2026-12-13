@@ -777,12 +777,12 @@ export default function CheckoutDrawer({
                     label="Pay After Service (Cash / UPI to Partner)"
                     sx={{ my: -0.35, '& .MuiFormControlLabel-label': { fontSize: { xs: 10.5, sm: 12 } } }}
                   />
-                  <FormControlLabel
+                  {/*<FormControlLabel
                     value="ONLINE"
                     control={<Radio size="small" />}
                     label="Pay Online Now"
                     sx={{ my: -0.35, '& .MuiFormControlLabel-label': { fontSize: { xs: 10.5, sm: 12 } } }}
-                  />
+                  />*/}
                 </RadioGroup>
               </FormControl>
 
