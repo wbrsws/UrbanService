@@ -41,22 +41,26 @@ export default function App() {
     setActiveView('LOGIN');
   };
 
-  const handleAuthSuccess = (loggedInUser) => {
-    setUser(loggedInUser);
+  const handleCloseLogin = () => {
+  setPendingService(null);
+  setActiveView('HOME');
+};
 
-    if (
-      loggedInUser?.role === 'ADMIN' ||
-      loggedInUser?.role === 'ZONAL_ADMIN'
-    ) {
-      setPendingService(null);
-      setActiveView('ADMIN');
-    } else if (loggedInUser?.role === 'PARTNER') {
-      setPendingService(null);
-      setActiveView('PARTNER');
-    } else {
-      setActiveView('HOME');
-    }
-  };
+const handleAuthSuccess = (loggedInUser) => {
+  setUser(loggedInUser);
+  setPendingService(null);
+
+  if (
+    loggedInUser?.role === 'ADMIN' ||
+    loggedInUser?.role === 'ZONAL_ADMIN'
+  ) {
+    setActiveView('ADMIN');
+  } else if (loggedInUser?.role === 'PARTNER') {
+    setActiveView('PARTNER');
+  } else {
+    setActiveView('HOME');
+  }
+};
 
   const handleLogout = () => {
     localStorage.removeItem('token');
@@ -78,7 +82,11 @@ export default function App() {
       return <AdminDashboardPage currentUser={user} />;
     }
 
-    return <LoginPage onAuthSuccess={handleAuthSuccess} />;
+    return <LoginPage
+  open={true}
+  onClose={handleCloseLogin}
+  onAuthSuccess={handleAuthSuccess}
+/>;
   };
 
   return (
@@ -142,7 +150,11 @@ export default function App() {
             (user ? (
               <MyBookingsPage />
             ) : (
-              <LoginPage onAuthSuccess={handleAuthSuccess} />
+              <LoginPage
+  open={true}
+  onClose={handleCloseLogin}
+  onAuthSuccess={handleAuthSuccess}
+/>
             ))}
 
           {activeView === 'ADMIN' && renderAdminView()}
@@ -153,11 +165,19 @@ export default function App() {
                 partnerId={user.partner_id || 1}
               />
             ) : (
-              <LoginPage onAuthSuccess={handleAuthSuccess} />
+              <LoginPage
+  open={true}
+  onClose={handleCloseLogin}
+  onAuthSuccess={handleAuthSuccess}
+/>
             ))}
 
           {activeView === 'LOGIN' && (
-            <LoginPage onAuthSuccess={handleAuthSuccess} />
+           <LoginPage
+  open={true}
+  onClose={handleCloseLogin}
+  onAuthSuccess={handleAuthSuccess}
+/>
           )}
 
           {isCustomerOrGuest && <LocationModal />}
