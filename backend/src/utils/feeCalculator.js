@@ -10,7 +10,7 @@ const round2 = (n) => Number((Number(n) || 0).toFixed(2));
  * @param {boolean} [params.priceIncludesServiceGst=true] - True if grossAmount already includes 18% GST for Sec 9(5)
  * @param {number} [params.commissionRate=10] - Platform commission % (default 10%)
  * @param {number} [params.commissionGstRate=18] - GST % on platform commission (default 18%)
- * @param {number} [params.serviceGstRate=18] - Sec 9(5) GST % (default 18%)
+ * @param {number} [params.serviceGstRate=5] - Sec 9(5) GST % (default 5%)
  */
 export function calculateBookingFinancials({
   grossAmount,
@@ -18,7 +18,7 @@ export function calculateBookingFinancials({
   priceIncludesServiceGst = true,
   commissionRate = 10,
   commissionGstRate = 18,
-  serviceGstRate = 18,
+  serviceGstRate = 5,
 }) {
   const gross = round2(grossAmount);
   const effectiveServiceGstRate = isSec95 ? Number(serviceGstRate) : 0;
