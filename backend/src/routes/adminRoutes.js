@@ -19,6 +19,7 @@ import {
   getAdminTaxReport,
   getAvailableReassignmentPartners,
   reassignAdminBooking,
+  cancelAdminBooking,
 } from '../controllers/adminController.js';
 
 import {
@@ -76,6 +77,12 @@ router.post(
   reassignAdminBooking
 );
 
+router.post(
+  '/bookings/:bookingId/cancel',
+  requireAdminOrZonal,
+  attachZoneScope,
+  cancelAdminBooking
+);
 // =====================================================
 // SUPER ADMIN ONLY
 // =====================================================
