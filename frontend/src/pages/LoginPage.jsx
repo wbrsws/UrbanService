@@ -33,10 +33,12 @@ export default function LoginPage({
   onAuthSuccess,
   open = true,
   onClose,
-}) {
+        }) {
   const handleClose = () => {
-    onClose?.();
-  };
+  if (typeof onClose === 'function') {
+    onClose();
+  }
+};
   const [tab, setTab] = useState(0); // 0 = Login, 1 = Register
   const [authMode, setAuthMode] = useState('LOGIN'); // 'LOGIN' | 'FORGOT_REQUEST' | 'FORGOT_RESET'
 
@@ -217,7 +219,7 @@ export default function LoginPage({
   const primaryButtonSx = {
     minHeight: 48, borderRadius: 2.25, textTransform: 'none', fontWeight: 800,
     fontSize: 15, bgcolor: '#56006b', boxShadow: 'none',
-    '&:hover': { bgcolor: '#b60cea', boxShadow: '0 6px 16px rgba(249,115,22,0.2)' },
+    '&:hover': { bgcolor: '#56006b', boxShadow: '0 6px 16px rgba(249,115,22,0.2)' },
   };
   const secondaryButtonSx = { textTransform: 'none', fontWeight: 700, color: '#64748b' };
   const dialogHeight =
