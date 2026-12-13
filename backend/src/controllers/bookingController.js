@@ -19,12 +19,12 @@ const round2 = (value) => Number((Number(value) || 0).toFixed(2));
 function calculateBookingFinancials({
   grossAmount,
   isSec95 = false,
-  serviceGstRate = 18,
+  serviceGstRate = 5,
   commissionRate = 10,
   commissionGstRate = 18,
 }) {
   const gross = round2(grossAmount);
-  const effectiveServiceTaxRate = isSec95 ? Number(serviceGstRate ?? 18) : 0;
+  const effectiveServiceTaxRate = isSec95 ? Number(serviceGstRate ?? 5) : 0;
   const effectiveCommissionRate = Number(commissionRate ?? 10);
   const effectiveCommissionGstRate = Number(commissionGstRate ?? 18);
 
@@ -342,7 +342,7 @@ export async function createBooking(req, res, next) {
     const serviceGstRate = isSec95
       ? Number(service.service_gst_rate) > 0
         ? Number(service.service_gst_rate)
-        : 18
+        : 5
       : 0;
     const commissionRate =
       matchedPartner.commission_rate !== undefined && matchedPartner.commission_rate !== null
