@@ -466,7 +466,7 @@ export default function CheckoutDrawer({
             px: { xs: 2, sm: 2.5, md: 3 },
             py: { xs: 1.8, sm: 2.2 },
             color: '#FFFFFF',
-            background: 'linear-gradient(115deg, #3730A3 0%, #4338CA 55%, #6D5AE6 100%)',
+            background: 'linear-gradient(115deg, #8830a3 0%, #9438ca 55%, #760880 100%)',
             boxShadow: '0 4px 14px rgba(67, 56, 202, 0.18)',
           }}
         >
