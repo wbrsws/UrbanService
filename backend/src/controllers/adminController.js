@@ -2230,3 +2230,178 @@ export async function processPayoutAdmin(req, res, next) {
     client.release();
   }
 }
+
+/* =========================================================
+   ADMIN BOOKING CANCELLATION
+   Allows Super Admin and Zonal Admin to cancel active bookings.
+   COD: No refund or cash adjustment is required.
+   ========================================================= */
+
+export async function cancelAdminBooking(req, res, next) {
+  const client = await getClient();
+  let transactionStarted = false;
+
+  try {
+    const bookingId = Number.parseInt(req.params.bookingId, 10);
+    const reason = String(req.body?.reason || '').trim();
+
+    if (!Number.isInteger(bookingId) || bookingId <= 0) {
+      return res.status(400).json({
+        error: 'Valid booking ID is required.',
+      });
+    }
+
+    if (reason.length < 5) {
+      return res.status(400).json({
+        error: 'Please provide a cancellation reason (at least 5 characters).',
+      });
+    }
+
+    if (reason.length > 1000) {
+      return res.status(400).json({
+        error: 'Cancellation reason cannot exceed 1000 characters.',
+      });
+    }
+
+    // Validate administrator zone scope.
+    const isGlobal = req.zoneScope?.isGlobal !== false;
+    const zoneIds = Array.isArray(req.zoneScope?.zoneIds)
+      ? req.zoneScope.zoneIds.map(Number)
+      : [];
+
+    if (!isGlobal && zoneIds.length === 0) {
+      return res.status(403).json({
+        error: 'No service zones are allotted to your account.',
+      });
+    }
+
+    await client.query('BEGIN');
+    transactionStarted = true;
+
+    // Lock the booking to prevent simultaneous completion/cancellation.
+    const bookingResult = await client.query(
+      `
+      SELECT
+        id,
+        booking_code,
+        status,
+        partner_id,
+        zone_id
+      FROM bookings
+      WHERE id = $1
+      FOR UPDATE;
+      `,
+      [bookingId]
+    );
+
+    if (!bookingResult.rows.length) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+
+      return res.status(404).json({
+        error: 'Booking not found.',
+      });
+    }
+
+    const booking = bookingResult.rows[0];
+
+    // Enforce zone-level access using the booking's actual zone.
+    if (!isGlobal && !zoneIds.includes(Number(booking.zone_id))) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+
+      return res.status(403).json({
+        error: 'This booking is outside your allotted service zones.',
+      });
+    }
+
+    const cancellableStatuses = [
+      'PENDING_ASSIGNMENT',
+      'ASSIGNED',
+      'EN_ROUTE',
+      'IN_PROGRESS',
+    ];
+
+    if (!cancellableStatuses.includes(booking.status)) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+
+      return res.status(409).json({
+        error:
+          booking.status === 'COMPLETED'
+            ? 'Completed bookings cannot be cancelled.'
+            : booking.status === 'CANCELLED'
+              ? 'This booking has already been cancelled.'
+              : `Booking cannot be cancelled from status ${booking.status}.`,
+      });
+    }
+
+    const adminUserId = req.user?.id ?? null;
+
+    // Change only the booking status.
+    // Keep partner_id for historical reference.
+    const updateResult = await client.query(
+      `
+      UPDATE bookings
+      SET status = 'CANCELLED'
+      WHERE id = $1
+        AND status = $2
+      RETURNING
+        id,
+        booking_code,
+        status,
+        partner_id;
+      `,
+      [bookingId, booking.status]
+    );
+
+    if (!updateResult.rows.length) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+
+      return res.status(409).json({
+        error: 'Booking status changed. Refresh and try again.',
+      });
+    }
+
+    // Record a permanent cancellation audit entry.
+    await client.query(
+      `
+      INSERT INTO admin_booking_cancellation_history (
+        booking_id,
+        previous_status,
+        reason,
+        cancelled_by_user_id
+      )
+      VALUES ($1, $2, $3, $4);
+      `,
+      [
+        bookingId,
+        booking.status,
+        reason,
+        adminUserId,
+      ]
+    );
+
+    await client.query('COMMIT');
+    transactionStarted = false;
+
+    return res.status(200).json({
+      success: true,
+      message: 'Booking cancelled successfully.',
+      booking: updateResult.rows[0],
+      previous_status: booking.status,
+      reason,
+      cancelled_by_user_id: adminUserId,
+    });
+
+  } catch (err) {
+    if (transactionStarted) {
+      await client.query('ROLLBACK').catch(() => {});
+    }
+
+    next(err);
+  } finally {
+    client.release();
+  }
+}
