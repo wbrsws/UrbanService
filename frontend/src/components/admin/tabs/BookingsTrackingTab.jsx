@@ -1,5 +1,6 @@
 
 import React, { useCallback, useEffect, useState } from 'react';
+
 import {
   Alert,
   Box,
@@ -90,6 +91,24 @@ const formatAmount = (amount) => {
 };
 
 export default function BookingsTrackingTab() {
+
+  // The central administrator is stored with role ADMIN.
+  // ZONAL_ADMIN and all other roles must not see the cancellation action.
+  const user = (() => {
+    try {
+      return JSON.parse(localStorage.getItem('user') || 'null');
+    } catch {
+      return null;
+    }
+  })();
+
+  const normalizedRole = String(user?.role || '')
+    .trim()
+    .toUpperCase()
+    .replace(/[\\s-]+/g, '_');
+
+  const isCentralAdmin = normalizedRole === 'ADMIN';
+
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
@@ -390,10 +409,12 @@ const submitCancellation = async () => {
             onKeyDown={(e) => {
               if (e.key === 'Enter') handleSearch();
             }}
-            InputProps={{
-              startAdornment: (
-                <SearchIcon sx={{ mr: 1.25, color: 'text.secondary' }} />
-              ),
+            slotProps={{
+              input: {
+                startAdornment: (
+                  <SearchIcon sx={{ mr: 1.25, color: 'text.secondary' }} />
+                ),
+              },
             }}
             sx={{
               '& .MuiOutlinedInput-root': {
@@ -684,17 +705,16 @@ const submitCancellation = async () => {
                           >
                             <SwapHorizIcon fontSize="small" />
                           </IconButton>
-
-                                  <IconButton
-                                    size="small"
-                                    color="error"
-                                    title="Cancel booking"
-                                    disabled={!CANCELLABLE_STATUSES.includes(booking.status)}
-                                    onClick={() => openCancelDialog(booking)}
-                                  >
-                                    <CancelOutlinedIcon fontSize="small" />
-                                  </IconButton>
-
+                         {isCentralAdmin && (
+  <IconButton
+    size="small"
+    color="error"
+    title="Cancel booking"
+    onClick={() => openCancelDialog(booking)}
+  >
+    <CancelOutlinedIcon fontSize="small" />
+  </IconButton>
+)}
                         </Stack>
                       </TableCell>
 
@@ -1167,7 +1187,11 @@ const submitCancellation = async () => {
             maxRows={5}
             fullWidth
             required
-            inputProps={{ maxLength: 1000 }}
+            slotProps={{
+              htmlInput: {
+                maxLength: 1000,
+              },
+            }}
             helperText={
               <Box
                 component="span"
