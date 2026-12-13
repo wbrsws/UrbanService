@@ -79,8 +79,7 @@ router.post(
 
 router.post(
   '/bookings/:bookingId/cancel',
-  requireAdminOrZonal,
-  attachZoneScope,
+  requireSuperAdmin,
   cancelAdminBooking
 );
 // =====================================================
