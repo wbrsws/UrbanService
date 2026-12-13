@@ -559,7 +559,7 @@ export async function completeJobWithOtp(req, res, next) {
     const serviceGstRate = isSec95
       ? Number(booking.service_gst_rate) > 0
         ? Number(booking.service_gst_rate)
-        : 18
+        : 5
       : 0;
     const commissionRate =
       booking.commission_rate !== undefined && booking.commission_rate !== null
