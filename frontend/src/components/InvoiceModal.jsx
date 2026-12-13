@@ -1,5 +1,5 @@
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import {
   Alert,
@@ -32,6 +32,73 @@ export default function InvoiceModal({ open, bookingId, onClose }) {
   const [error, setError] = useState('');
   const [data, setData] = useState(null);
   const [selectedSeries, setSelectedSeries] = useState('CUST');
+  const invoicePrintRef = useRef(null);
+
+  const handlePrint = () => {
+    const source = invoicePrintRef.current;
+    if (!source) return;
+
+    // Print only the invoice, not the page behind the dialog or its buttons.
+    const printWindow = window.open('', '_blank', 'width=1000,height=800');
+    if (!printWindow) {
+      setError('The print window was blocked. Please allow pop-ups for this site and try again.');
+      return;
+    }
+
+    const clonedInvoice = source.cloneNode(true);
+    clonedInvoice.classList.add('invoice-print-root');
+
+    printWindow.document.open();
+    printWindow.document.write(`<!doctype html>
+      <html>
+        <head>
+          <meta charset="utf-8" />
+          <meta name="viewport" content="width=device-width, initial-scale=1" />
+          <title>${activeInvoice?.invoice_number || 'UrbanService Invoice'}</title>
+        </head>
+        <body><main id="print-root"></main></body>
+      </html>`);
+    printWindow.document.close();
+
+    // Preserve MUI/Emotion and application styles in the print document.
+    document.querySelectorAll('link[rel="stylesheet"], style').forEach((node) => {
+      printWindow.document.head.appendChild(node.cloneNode(true));
+    });
+
+    const printStyle = printWindow.document.createElement('style');
+    printStyle.textContent = `
+      @page { size: A4 portrait; margin: 14mm; }
+      html, body { margin: 0 !important; padding: 0 !important; background: #fff !important; }
+      body { color: #172033 !important; font-family: Arial, Helvetica, sans-serif !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      #print-root { width: 100%; margin: 0 auto; }
+      .invoice-print-root { width: 100% !important; max-width: none !important; margin: 0 !important; padding: 0 !important; background: #fff !important; color: #172033 !important; box-shadow: none !important; }
+      .invoice-print-root * { box-sizing: border-box; }
+      .invoice-print-root .MuiDialogTitle-root { padding: 0 0 14px !important; border-bottom: 1px solid #d9dee7; }
+      .invoice-print-root .MuiDialogContent-root { overflow: visible !important; padding: 16px 0 0 !important; border: 0 !important; }
+      .invoice-print-root .MuiTable-root { width: 100% !important; min-width: 0 !important; table-layout: auto; border-collapse: collapse; }
+      .invoice-print-root .MuiTableCell-root { padding: 9px 7px !important; color: #172033 !important; font-size: 10pt !important; border-bottom: 1px solid #d9dee7 !important; }
+      .invoice-print-root .MuiTableCell-head { font-weight: 700 !important; background: #f2f5f9 !important; }
+      .invoice-print-root .MuiTypography-root { color: #172033 !important; }
+      .invoice-print-root .MuiChip-root { border: 1px solid #cbd5e1; }
+      .invoice-print-root .MuiPaper-root { box-shadow: none !important; }
+      .invoice-print-root tr, .invoice-print-root .MuiStack-root { break-inside: avoid; page-break-inside: avoid; }
+      @media print { html, body { width: 100%; } }
+    `;
+    printWindow.document.head.appendChild(printStyle);
+    printWindow.document.getElementById('print-root').appendChild(clonedInvoice);
+
+    let hasPrinted = false;
+    const printOnce = () => {
+      if (hasPrinted) return;
+      hasPrinted = true;
+      printWindow.focus();
+      printWindow.print();
+    };
+
+    printWindow.onload = printOnce;
+    // Fallback for browsers that do not fire load after document.write().
+    printWindow.setTimeout(printOnce, 700);
+  };
 
   // =========================================================
   // FETCH INVOICE DETAILS
@@ -135,6 +202,7 @@ export default function InvoiceModal({ open, bookingId, onClose }) {
       maxWidth="md"
       fullWidth
     >
+      <Box ref={invoicePrintRef} className="invoice-print-root">
       {/* =====================================================
           DIALOG HEADER
       ===================================================== */}
@@ -491,6 +559,7 @@ export default function InvoiceModal({ open, bookingId, onClose }) {
           </Box>
         )}
       </DialogContent>
+      </Box>
 
       {/* =====================================================
           DIALOG ACTIONS
@@ -508,7 +577,7 @@ export default function InvoiceModal({ open, bookingId, onClose }) {
           <Button
             variant="outlined"
             startIcon={<PrintIcon />}
-            onClick={() => window.print()}
+            onClick={handlePrint}
           >
             Print / Save PDF
           </Button>
