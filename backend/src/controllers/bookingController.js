@@ -12,7 +12,7 @@ import { notifyPartnerBookingAssigned } from '../services/notificationService.js
 const round2 = (value) => Number((Number(value) || 0).toFixed(2));
 
 /**
- * Calculates service tax (Section 9(5) 18% for Housekeeping; 0% for unregistered
+ * Calculates service tax (Section 9(5) 8% for Housekeeping; 0% for unregistered
  * AC Servicing, Skincare, and Make-up), 10% platform commission, and 18% GST on commission.
  * Assumes `grossAmount` is tax-inclusive when `isSec95` is true.
  */
