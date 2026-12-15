@@ -308,7 +308,7 @@ function PartnerMobileNavigation() {
         borderTop: `1px solid ${COLORS.border}`,
         boxShadow: '0 -6px 24px rgba(38,32,111,0.20)',
 
-        bgcolor: '#08061b',
+        bgcolor: '#ffffff',
         backdropFilter: 'blur(14px)',
 
         px: 0.6,
@@ -337,7 +337,7 @@ function PartnerMobileNavigation() {
 
               borderRadius: 2,
 
-              color: selected ? '#ffffff' : '#272727',
+              color: selected ? '#222121' : '#A7B0BA',
               bgcolor: selected
                       ? 'rgba(139,92,246,0.18)'
                       : 'transparent',
