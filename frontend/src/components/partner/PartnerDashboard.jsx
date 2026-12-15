@@ -308,7 +308,7 @@ function PartnerMobileNavigation() {
         borderTop: `1px solid ${COLORS.border}`,
         boxShadow: '0 -6px 24px rgba(38,32,111,0.20)',
 
-        bgcolor: '#ffffff',
+        bgcolor: '#08061b',
         backdropFilter: 'blur(14px)',
 
         px: 0.6,
