@@ -18,7 +18,7 @@ export default defineConfig({
         name: 'Urban Service',
         short_name: 'Urban Service',
         description: 'Book your required Service Only',
-        theme_color: '#1976d2',
+        theme_color: '#ffffff',
         background_color: '#ffffff',
         display: 'standalone',
         orientation: 'portrait',
