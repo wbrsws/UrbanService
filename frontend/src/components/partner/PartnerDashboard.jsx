@@ -308,10 +308,10 @@ function PartnerMobileNavigation() {
         borderTop: `1px solid ${COLORS.border}`,
         boxShadow: '0 -6px 24px rgba(38,32,111,0.20)',
 
-        bgcolor: '#1d2731',
+        bgcolor: '#ffffff',
         backdropFilter: 'blur(14px)',
 
-        px: 0.8,
+        px: 0.6,
         pt: 0.6,
 
         pb: 'calc(env(safe-area-inset-bottom, 0px) + 5px)',
@@ -337,7 +337,7 @@ function PartnerMobileNavigation() {
 
               borderRadius: 2,
 
-              color: selected ? '#FFFFFF' : '#A7B0BA',
+              color: selected ? '#ffffff' : '#272727',
               bgcolor: selected
                       ? 'rgba(139,92,246,0.18)'
                       : 'transparent',
