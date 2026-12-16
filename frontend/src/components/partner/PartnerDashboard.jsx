@@ -308,7 +308,7 @@ function PartnerMobileNavigation() {
         borderTop: `1px solid ${COLORS.border}`,
         boxShadow: '0 -6px 24px rgba(38,32,111,0.20)',
 
-        bgcolor: '#ffffff',
+        bgcolor: '#1d2731',
         backdropFilter: 'blur(14px)',
 
         px: 0.6,
@@ -337,9 +337,9 @@ function PartnerMobileNavigation() {
 
               borderRadius: 2,
 
-              color: selected ? '#222121' : '#A7B0BA',
+              color: selected ? '#6b6b6b' : '#464444',
               bgcolor: selected
-                      ? 'rgba(139,92,246,0.18)'
+                      ? 'rgba(205, 189, 241, 0.03)'
                       : 'transparent',
 
               transition: 'all 0.2s ease',
@@ -389,6 +389,8 @@ export default function PartnerDashboard({ partnerId = 1 }) {
   const [activeOtpJob, setActiveOtpJob] = useState(null);
   const [selectedJob, setSelectedJob] = useState(null);
   const [partnerPosition, setPartnerPosition] = useState(null);
+
+  const [servicePreferencesSaving, setServicePreferencesSaving] = useState(false);
 
   // --------------------------------------------------
   // DASHBOARD DATA
@@ -665,6 +667,32 @@ export default function PartnerDashboard({ partnerId = 1 }) {
     }
   };
 
+//Service preference
+  const handleSaveServicePreferences = async (serviceIds) => {
+  setServicePreferencesSaving(true);
+  setError('');
+  setBanner('');
+
+  try {
+    const response = await axiosClient.put(
+      '/partners/me/service-preferences',
+      { serviceIds }
+    );
+
+    setBanner(
+      response.data?.message || 'Service preferences saved successfully.'
+    );
+
+    await loadDashboard(true);
+  } catch (err) {
+    setError(
+      err.response?.data?.error ||
+      'Unable to save service preferences.'
+    );
+  } finally {
+    setServicePreferencesSaving(false);
+  }
+};
   // --------------------------------------------------
   // JOB STATUS UPDATE
   // --------------------------------------------------
@@ -1008,6 +1036,9 @@ export default function PartnerDashboard({ partnerId = 1 }) {
             partner={partner}
             onToggleOnline={handleToggleOnline}
             availabilityUpdating={availabilityUpdating}
+            servicePreferences={data?.servicePreferences || []}
+            onSaveServicePreferences={handleSaveServicePreferences}
+            servicePreferencesSaving={servicePreferencesSaving}
           />
         </Box>
 
