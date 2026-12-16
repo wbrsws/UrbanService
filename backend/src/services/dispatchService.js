@@ -165,6 +165,7 @@ function getSafeNumbers(
 
 function validateCandidate({
   zoneId,
+  serviceId,
   category,
   scheduledDate,
   scheduledSlot,
@@ -176,15 +177,18 @@ function validateCandidate({
     throw new Error('A valid zoneId is required for dispatch.');
   }
 
+  if (
+    !Number.isInteger(Number(serviceId)) ||
+    Number(serviceId) <= 0
+  ) {
+    throw new Error('A valid serviceId is required for dispatch.');
+  }
+
   if (!String(category || '').trim()) {
     throw new Error('A service category is required for dispatch.');
   }
 
-  if (
-    !/^\d{4}-\d{2}-\d{2}$/.test(
-      String(scheduledDate || '').trim()
-    )
-  ) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(String(scheduledDate || '').trim())) {
     throw new Error(
       'A valid scheduledDate (YYYY-MM-DD) is required for dispatch.'
     );
@@ -193,11 +197,7 @@ function validateCandidate({
   const start = parseSlotStartMinutes(scheduledSlot);
   const end = parseSlotEndMinutes(scheduledSlot);
 
-  if (
-    start === null ||
-    end === null ||
-    end <= start
-  ) {
+  if (start === null || end === null || end <= start) {
     throw new Error('A valid scheduledSlot is required for dispatch.');
   }
 }
@@ -357,15 +357,16 @@ function candidateCte() {
 // ---------------------------------------------------------
 
 export async function findAvailablePartner(
-  {
-    zoneId,
-    category,
-    scheduledDate,
-    scheduledSlot,
-    durationMins = 60,
-    quantity = 1,
-    bufferMinutes = DEFAULT_BUFFER_MINUTES,
-  },
+ {
+  zoneId,
+  serviceId,
+  category,
+  scheduledDate,
+  scheduledSlot,
+  durationMins = 60,
+  quantity = 1,
+  bufferMinutes = DEFAULT_BUFFER_MINUTES,
+},
   dbClient = null
 ) {
   validateCandidate({
@@ -474,6 +475,13 @@ export async function findAvailablePartner(
 
       WHERE pp.kyc_status = 'VERIFIED'
         AND pp.is_online = TRUE
+        AND NOT EXISTS (
+  SELECT 1
+  FROM partner_service_preferences psp
+  WHERE psp.partner_id = pp.id
+    AND psp.service_id = $8
+    AND psp.is_enabled = FALSE
+)
 
         AND ${SCHEDULE_ELIGIBILITY_SQL}
         AND ${BOOKING_CONFLICT_SQL}
@@ -544,15 +552,16 @@ export async function findAvailablePartner(
     LIMIT 1;
   `;
 
-  const { rows } = await executor(sql, [
-    Number(zoneId),
-    String(category).trim(),
-    scheduledDate,
-    scheduledSlot,
-    safeDuration,
-    safeQuantity,
-    safeBuffer,
-  ]);
+const { rows } = await executor(sql, [
+  Number(zoneId),
+  String(category).trim(),
+  scheduledDate,
+  scheduledSlot,
+  safeDuration,
+  safeQuantity,
+  safeBuffer,
+  Number(serviceId),
+]);
 
   return rows[0] || null;
 }
@@ -563,29 +572,31 @@ export async function findAvailablePartner(
 // ---------------------------------------------------------
 
 export async function getAvailableSlots(
-  {
-    zoneId,
-    category,
-    scheduledDate,
-    slots = STANDARD_TIME_SLOTS,
-    durationMins = 60,
-    quantity = 1,
-    bufferMinutes = DEFAULT_BUFFER_MINUTES,
-  },
+{
+  zoneId,
+  serviceId,
+  category,
+  scheduledDate,
+  slots = STANDARD_TIME_SLOTS,
+  durationMins = 60,
+  quantity = 1,
+  bufferMinutes = DEFAULT_BUFFER_MINUTES,
+},
   dbClient = null
 ) {
   if (!Array.isArray(slots) || slots.length === 0) {
     return [];
   }
 
-  for (const slot of slots) {
-    validateCandidate({
-      zoneId,
-      category,
-      scheduledDate,
-      scheduledSlot: slot,
-    });
-  }
+for (const slot of slots) {
+  validateCandidate({
+    zoneId,
+    serviceId,
+    category,
+    scheduledDate,
+    scheduledSlot: slot,
+  });
+}
 
   const {
     safeDuration,
@@ -623,6 +634,13 @@ export async function getAvailableSlots(
 
       WHERE pp.kyc_status = 'VERIFIED'
         AND pp.is_online = TRUE
+        AND NOT EXISTS (
+  SELECT 1
+  FROM partner_service_preferences psp
+  WHERE psp.partner_id = pp.id
+    AND psp.service_id = $8
+    AND psp.is_enabled = FALSE
+)
     ),
 
     slot_list AS (
@@ -772,14 +790,15 @@ export async function getAvailableSlots(
     ORDER BY si.ordinal;
     `,
     [
-      Number(zoneId),
-      String(category).trim(),
-      scheduledDate,
-      slots,
-      safeDuration,
-      safeQuantity,
-      safeBuffer,
-    ]
+  Number(zoneId),
+  String(category).trim(),
+  scheduledDate,
+  slots,
+  safeDuration,
+  safeQuantity,
+  safeBuffer,
+  Number(serviceId),
+]
   );
 
   return rows.map((row) => {
@@ -822,6 +841,7 @@ export async function findAvailablePartnersForReassignment(
   {
     zoneId,
     category,
+    serviceId,
     scheduledDate,
     scheduledSlot,
     durationMins = 60,
@@ -896,6 +916,13 @@ export async function findAvailablePartnersForReassignment(
 
     WHERE pp.kyc_status = 'VERIFIED'
       AND pp.is_online = TRUE
+      AND NOT EXISTS (
+  SELECT 1
+  FROM partner_service_preferences psp
+  WHERE psp.partner_id = pp.id
+    AND psp.service_id = $9
+    AND psp.is_enabled = FALSE
+)
       AND (
         $8::integer IS NULL
         OR pp.id <> $8::integer
@@ -911,17 +938,18 @@ export async function findAvailablePartnersForReassignment(
   `;
 
   const { rows } = await executor(sql, [
-    Number(zoneId),
-    String(category).trim(),
-    scheduledDate,
-    scheduledSlot,
-    safeDuration,
-    safeQuantity,
-    safeBuffer,
-    currentPartnerId === null
-      ? null
-      : Number(currentPartnerId),
-  ]);
+  Number(zoneId),
+  String(category).trim(),
+  scheduledDate,
+  scheduledSlot,
+  safeDuration,
+  safeQuantity,
+  safeBuffer,
+  currentPartnerId === null
+    ? null
+    : Number(currentPartnerId),
+  Number(serviceId),
+]);
 
   return rows;
 }
