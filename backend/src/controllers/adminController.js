@@ -1763,6 +1763,13 @@ const AVAILABLE_REASSIGNMENT_PARTNERS_SQL = `
 
   WHERE pp.kyc_status = 'VERIFIED'
     AND pp.is_online = TRUE
+    AND NOT EXISTS (
+  SELECT 1
+  FROM partner_service_preferences psp
+  WHERE psp.partner_id = pp.id
+    AND psp.service_id = $8
+    AND psp.is_enabled = FALSE
+)
 
     AND NOT EXISTS (
       SELECT 1
