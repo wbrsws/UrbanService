@@ -151,13 +151,14 @@ export async function getBookingAvailability(req, res, next) {
 
     const service = serviceRes.rows[0];
     
-    const slots = await getAvailableSlots({
-      zoneId: resolvedZoneId,
-      category: service.category,
-      scheduledDate,
-      durationMins: service.duration_mins,
-      quantity: rawQty,
-    });
+const slots = await getAvailableSlots({
+  zoneId: resolvedZoneId,
+  serviceId: service.id,
+  category: service.category,
+  scheduledDate,
+  durationMins: service.duration_mins,
+  quantity: rawQty,
+});
 
     return res.json({
       zone_id: resolvedZoneId,
@@ -313,17 +314,18 @@ export async function createBooking(req, res, next) {
     }
 
     // 3. Auto-dispatch an available, unregistered verified partner in this zone & category
-    const matchedPartner = await findAvailablePartner(
-      {
-        zoneId: verifiedZone.id,
-        category: service.category,
-        scheduledDate,
-        scheduledSlot,
-        durationMins: service.duration_mins,
-        quantity,
-      },
-      client
-    );
+const matchedPartner = await findAvailablePartner(
+  {
+    zoneId: verifiedZone.id,
+    serviceId: service.id,
+    category: service.category,
+    scheduledDate,
+    scheduledSlot,
+    durationMins: service.duration_mins,
+    quantity,
+  },
+  client
+);
 
     if (!matchedPartner) {
       await client.query('ROLLBACK');
