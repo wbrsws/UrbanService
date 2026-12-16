@@ -11,6 +11,7 @@ saveWeeklySchedule,
 getAvailabilityExceptions,
 createAvailabilityException,
 deleteAvailabilityException,
+ savePartnerServicePreferences,
 } from '../controllers/partnerController.js';
 
 import {
@@ -27,6 +28,12 @@ import {
 const router = Router();
 
 router.get('/me/dashboard', getPartnerDashboard);
+router.put(
+  '/me/service-preferences',
+  requireAuth,
+  authorizeRoles('PARTNER'),
+  savePartnerServicePreferences
+);
 router.patch('/me/availability', updateAvailability);
 router.patch('/jobs/:bookingId/status', updateJobStatus);
 router.post('/jobs/:bookingId/complete', completeJobWithOtp);
