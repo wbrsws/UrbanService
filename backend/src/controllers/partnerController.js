@@ -180,6 +180,38 @@ pp.location_updated_at,
       return res.status(404).json({ error: 'Partner profile not found' });
     }
 
+    // Fetch individual service preferences for this partner.
+const servicePreferencesRes = await query(
+  `
+    SELECT
+      LOWER(TRIM(s.category)) AS category_key,
+      MIN(s.category) AS category,
+      LOWER(TRIM(s.title)) AS service_key,
+      MIN(s.title) AS title,
+      ARRAY_AGG(DISTINCT s.id ORDER BY s.id) AS service_ids,
+      BOOL_AND(COALESCE(psp.is_enabled, TRUE)) AS is_enabled
+    FROM services s
+    JOIN partner_skills ps
+      ON ps.partner_id = $1
+     AND LOWER(TRIM(ps.category)) = LOWER(TRIM(s.category))
+    JOIN partner_zones pz
+      ON pz.partner_id = $1
+     AND pz.zone_id = s.zone_id
+    LEFT JOIN partner_service_preferences psp
+      ON psp.partner_id = $1
+     AND psp.service_id = s.id
+    WHERE s.is_active = TRUE
+    GROUP BY
+      LOWER(TRIM(s.category)),
+      LOWER(TRIM(s.title))
+    ORDER BY
+      MIN(s.category),
+      MIN(s.title);
+  `,
+  [partnerId]
+);
+
+
     const jobsRes = await query(
       `
       SELECT
@@ -290,6 +322,8 @@ return res.status(200).json({
 
   ledger: ledgerRes.rows,
   payouts: payoutsRes.rows,
+
+  servicePreferences: servicePreferencesRes.rows,
 });
   } catch (err) {
     next(err);
@@ -1516,5 +1550,160 @@ export async function deleteAvailabilityException(req, res, next) {
 
   } catch (err) {
     next(err);
+  }
+}
+
+/**
+ * PUT /api/partners/me/service-preferences
+ *
+ * Body:
+ * {
+ *   serviceIds: [1, 2, 3]
+ * }
+ *
+ * Only the authenticated partner can update their preferences.
+ */
+export async function savePartnerServicePreferences(req, res, next) {
+  const partnerId = await resolvePartnerId(req);
+
+  if (!partnerId) {
+    return res.status(403).json({
+      error: 'Unable to identify the authenticated partner.',
+    });
+  }
+
+  const serviceIds = req.body?.serviceIds;
+
+  if (
+    !Array.isArray(serviceIds) ||
+    serviceIds.some(
+      (id) => !Number.isInteger(Number(id)) || Number(id) <= 0
+    )
+  ) {
+    return res.status(400).json({
+      error: 'serviceIds must be an array of positive service IDs.',
+    });
+  }
+
+  const selectedIds = [...new Set(serviceIds.map(Number))];
+
+  const client = await getClient();
+  let transactionStarted = false;
+
+  try {
+    await client.query('BEGIN');
+    transactionStarted = true;
+
+    const partnerRes = await client.query(
+      `
+      SELECT id, kyc_status
+      FROM partner_profiles
+      WHERE id = $1
+      FOR UPDATE;
+      `,
+      [partnerId]
+    );
+
+    if (partnerRes.rowCount === 0) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+
+      return res.status(404).json({
+        error: 'Partner profile not found.',
+      });
+    }
+
+    if (partnerRes.rows[0].kyc_status !== 'VERIFIED') {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+
+      return res.status(403).json({
+        error: 'Only KYC-verified partners can update service preferences.',
+      });
+    }
+
+    // Get all active services belonging to the partner's
+    // registered categories and assigned service zones.
+    const eligibleRes = await client.query(
+      `
+      SELECT DISTINCT s.id
+      FROM services s
+      JOIN partner_skills ps
+        ON ps.partner_id = $1
+       AND LOWER(TRIM(ps.category)) = LOWER(TRIM(s.category))
+      JOIN partner_zones pz
+        ON pz.partner_id = $1
+       AND pz.zone_id = s.zone_id
+      WHERE s.is_active = TRUE;
+      `,
+      [partnerId]
+    );
+
+    const eligibleIds = eligibleRes.rows.map((row) => Number(row.id));
+    const eligibleSet = new Set(eligibleIds);
+
+    const invalidIds = selectedIds.filter(
+      (id) => !eligibleSet.has(id)
+    );
+
+    if (invalidIds.length > 0) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+
+      return res.status(400).json({
+        error: 'One or more selected services are not available in your assigned categories or zones.',
+        invalidServiceIds: invalidIds,
+      });
+    }
+
+    if (eligibleIds.length === 0) {
+      await client.query('ROLLBACK');
+      transactionStarted = false;
+
+      return res.status(400).json({
+        error: 'No active services are available for your registered categories and assigned zones.',
+      });
+    }
+
+    // Save both enabled and disabled preferences.
+    // This ensures that unselected services are explicitly disabled.
+    await client.query(
+  `
+    INSERT INTO partner_service_preferences (
+      partner_id,
+      service_id,
+      is_enabled,
+      updated_at
+    )
+    SELECT
+      $1,
+      eligible.service_id,
+      eligible.service_id = ANY($3::bigint[]),
+      NOW()
+    FROM UNNEST($2::bigint[]) AS eligible(service_id)
+    ON CONFLICT (partner_id, service_id)
+    DO UPDATE SET
+      is_enabled = EXCLUDED.is_enabled,
+      updated_at = NOW();
+  `,
+  [partnerId, eligibleIds, selectedIds]
+);
+
+    await client.query('COMMIT');
+    transactionStarted = false;
+
+    return res.status(200).json({
+      message: 'Service preferences saved successfully.',
+      enabledServiceIds: selectedIds,
+      totalEligibleServices: eligibleIds.length,
+    });
+  } catch (err) {
+    if (transactionStarted) {
+      await client.query('ROLLBACK').catch(() => {});
+    }
+
+    next(err);
+  } finally {
+    client.release();
   }
 }
