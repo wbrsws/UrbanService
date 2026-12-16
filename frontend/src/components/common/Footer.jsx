@@ -15,7 +15,7 @@ import VerifiedUserOutlinedIcon from '@mui/icons-material/VerifiedUserOutlined';
 import PaymentsOutlinedIcon from '@mui/icons-material/PaymentsOutlined';
 
 const COLORS = {
-  background: '#17172F',
+  background: '#1d2731',
   surface: '#242442',
   heading: '#FFFFFF',
   text: '#C5C5D8',
