@@ -259,7 +259,7 @@ export default function Footer() {
               lineHeight: 1.7,
             }}
           >
-            © {new Date().getFullYear()} UrbaneX. All rights reserved. Quality service. Trusted professionals.
+            © {new Date().getFullYear()} UrbaneX. All rights reserved. Quality and Trusted Service.
           </Typography>
 
           {/*<Typography
