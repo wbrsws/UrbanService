@@ -1612,7 +1612,10 @@ export default function PartnerDashboard({ partnerId = 1 }) {
     ACTIVITY SUMMARY
 ========================================= */}
 
-<Box sx={{ mb: 3, minWidth: 0 }}>
+<Box
+  id="partner-today-stats"
+  sx={{ mb: 3, minWidth: 0, scrollMarginTop: '90px' }}
+>
 
   <Typography
     sx={{
@@ -1728,18 +1731,24 @@ export default function PartnerDashboard({ partnerId = 1 }) {
             WORKING SCHEDULE
         ========================================= */}
 
-        <Box sx={{ mb: 3 }}>
-          <PartnerAvailabilityManager
-            partnerId={partnerId}
-          />
-        </Box>
+        <Box
+            id="partner-availability"
+            sx={{ mb: 3, scrollMarginTop: '90px' }}
+          >
+            <PartnerAvailabilityManager
+              partnerId={partnerId}
+            />
+          </Box>
 
         {/* =========================================
             OTHER BOOKINGS
         ========================================= */}
 
         {remainingJobs.length > 0 && (
-          <Box sx={{ mb: 3 }}>
+          <Box
+              id="partner-other-bookings"
+              sx={{ mb: 3, scrollMarginTop: '90px' }}
+            >
             <Typography
               sx={{
                 fontSize: 15,
