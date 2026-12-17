@@ -11,6 +11,7 @@ import LoginPage from './pages/LoginPage';
 import AdminDashboardPage from './components/admin/AdminDashboardPage';
 import ZonalAdminDashboard from './components/admin/ZonalAdminDashboard';
 import Footer from './components/common/Footer';
+import InstallAppButton from './components/AppButton/InstallAppButton'
 
 function getInitialUser() {
   try {
@@ -191,6 +192,7 @@ const handleAuthSuccess = (loggedInUser) => {
   />
 )}
       </Box>
+       <InstallAppButton />
     </>
   );
 }
