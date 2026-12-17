@@ -1,12 +1,11 @@
 
-import React, { useState } from "react";
+import React, { useState } from 'react';
 
 import {
   AppBar,
   Toolbar,
   Typography,
   Button,
-  Chip,
   Stack,
   Box,
   IconButton,
@@ -16,22 +15,31 @@ import {
   ListItemText,
   Divider,
   Avatar,
+  Chip,
+  Collapse,
   useMediaQuery,
   useTheme,
-} from "@mui/material";
+} from '@mui/material';
 
-import LocationOnIcon from "@mui/icons-material/LocationOn";
-import MenuIcon from "@mui/icons-material/Menu";
-import CloseIcon from "@mui/icons-material/Close";
-import LogoutIcon from "@mui/icons-material/Logout";
-import LoginIcon from "@mui/icons-material/Login";
-import HomeIcon from "@mui/icons-material/Home";
-import EventNoteIcon from "@mui/icons-material/EventNote";
-import DashboardIcon from "@mui/icons-material/Dashboard";
+// Icons
+import HomeIcon from '@mui/icons-material/Home';
+import EventNoteIcon from '@mui/icons-material/EventNote';
+import DashboardIcon from '@mui/icons-material/Dashboard';
+import LocationOnIcon from '@mui/icons-material/LocationOn';
+import MenuIcon from '@mui/icons-material/Menu';
+import CloseIcon from '@mui/icons-material/Close';
+import LogoutIcon from '@mui/icons-material/Logout';
+import LoginIcon from '@mui/icons-material/Login';
+import ChevronRightIcon from '@mui/icons-material/ChevronRight';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
+import ExpandLessIcon from '@mui/icons-material/ExpandLess';
+import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
+import PaymentsIcon from '@mui/icons-material/Payments';
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
+import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
 
-import { useLocation } from "../../context/LocationContext";
-import InstallAppButton from "../AppButton/InstallAppButton";
-
+import { useLocation } from '../../context/LocationContext';
+import InstallAppButton from '../AppButton/InstallAppButton';
 
 export default function Navbar({
   user,
@@ -40,9 +48,10 @@ export default function Navbar({
   onLogout,
 }) {
   const theme = useTheme();
-  const isMobile = useMediaQuery(theme.breakpoints.down("md"));
+  const isMobile = useMediaQuery(theme.breakpoints.down('md'));
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [expandedGroup, setExpandedGroup] = useState('jobs');
 
   const {
     zone,
@@ -51,18 +60,94 @@ export default function Navbar({
     loading,
   } = useLocation();
 
-  const isCustomerOrGuest =
-    !user || user.role === "CUSTOMER";
+  // --------------------------------------------------
+  // User roles
+  // --------------------------------------------------
 
-  const isPartner = user?.role === "PARTNER";
-  const isAdmin = user?.role === "ADMIN";
+  const isCustomerOrGuest =
+    !user || user.role === 'CUSTOMER';
+
+  const isPartner = user?.role === 'PARTNER';
+
+  const isAdmin = [
+    'ADMIN',
+    'ZONAL_ADMIN',
+  ].includes(user?.role);
+
+  // --------------------------------------------------
+  // Location
+  // --------------------------------------------------
 
   const locationLabel = loading
-    ? "Locating..."
+    ? 'Locating...'
     : serviceable && zone
-    ? `${zone.zone_name}, ${zone.city}`
-    : "Outside Service Zone";
+      ? `${zone.zone_name}, ${zone.city}`
+      : 'Outside Service Zone';
 
+  // --------------------------------------------------
+  // Partner menu configuration
+  // --------------------------------------------------
+
+  const partnerMenuGroups = [
+    {
+      id: 'jobs',
+      label: 'JOB MANAGEMENT',
+      icon: <AssignmentOutlinedIcon />,
+      items: [
+        {
+          label: 'Current Booking',
+          description: 'Manage assigned service requests',
+          target: 'partner-jobs',
+        },
+        {
+          label: 'Other Bookings',
+          description: 'View additional booking requests',
+          target: 'partner-other-bookings',
+        },
+        {
+          label: "Today's Dashboard",
+          description: 'Track your daily work activities',
+          target: 'partner-today-stats',
+        },
+      ],
+    },
+    {
+      id: 'availability',
+      label: 'AVAILABILITY & SCHEDULE',
+      icon: <CalendarTodayIcon />,
+      items: [
+        {
+          label: 'Weekly Schedule',
+          description: 'Manage your working days and hours',
+          target: 'partner-availability',
+        },
+      ],
+    },
+    {
+      id: 'earnings',
+      label: 'EARNINGS & PAYMENTS',
+      icon: <PaymentsIcon />,
+      items: [
+        {
+          label: 'Partner Wallet',
+          description: 'View earnings and transactions',
+          target: 'partner-earnings',
+        },
+      ],
+    },
+    {
+      id: 'account',
+      label: 'ACCOUNT & SETTINGS',
+      icon: <SettingsOutlinedIcon />,
+      items: [
+        {
+          label: 'My Profile',
+          description: 'Manage your partner information',
+          target: 'partner-account',
+        },
+      ],
+    },
+  ];
 
   // --------------------------------------------------
   // Navigation handlers
@@ -73,13 +158,44 @@ export default function Navbar({
     setDrawerOpen(false);
   };
 
+  const navigatePartnerSection = (target) => {
+    setDrawerOpen(false);
+
+    const scrollToSection = () => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          const element = document.getElementById(target);
+
+          if (element) {
+            element.scrollIntoView({
+              behavior: 'smooth',
+              block: 'start',
+            });
+          } else {
+            console.warn(
+              `[Navbar] Partner section not found: ${target}`
+            );
+          }
+        });
+      });
+    };
+
+    if (activeView !== 'PARTNER') {
+      onNavigate?.('PARTNER');
+      window.setTimeout(scrollToSection, 150);
+      return;
+    }
+
+    scrollToSection();
+  };
+
   const handleBrandClick = () => {
     if (isAdmin) {
-      navigate("ADMIN");
+      navigate('ADMIN');
     } else if (isPartner) {
-      navigate("PARTNER");
+      navigate('PARTNER');
     } else {
-      navigate("HOME");
+      navigate('HOME');
     }
   };
 
@@ -88,45 +204,39 @@ export default function Navbar({
     onLogout?.();
   };
 
-
   // --------------------------------------------------
-  // Navigation items
+  // Desktop navigation items
   // --------------------------------------------------
 
   const navItems = isCustomerOrGuest
     ? [
         {
-          label: "Services",
-          view: "HOME",
-          icon: <HomeIcon />,
+          label: 'Services',
+          view: 'HOME',
         },
         {
-          label: "My Bookings",
-          view: "MY_BOOKINGS",
-          icon: <EventNoteIcon />,
+          label: 'My Bookings',
+          view: 'MY_BOOKINGS',
         },
       ]
     : isPartner
-    ? [
-        {
-          label: "Partner Dashboard",
-          view: "PARTNER",
-          icon: <DashboardIcon />,
-        },
-      ]
-    : isAdmin
-    ? [
-        {
-          label: "Admin Console",
-          view: "ADMIN",
-          icon: <DashboardIcon />,
-        },
-      ]
-    : [];
-
+      ? [
+          {
+            label: 'Partner Dashboard',
+            view: 'PARTNER',
+          },
+        ]
+      : isAdmin
+        ? [
+            {
+              label: 'Admin Console',
+              view: 'ADMIN',
+            },
+          ]
+        : [];
 
   // --------------------------------------------------
-  // Shared location component
+  // Shared location button
   // --------------------------------------------------
 
   const LocationButton = () => (
@@ -134,23 +244,23 @@ export default function Navbar({
       onClick={() => setPickerOpen(true)}
       startIcon={<LocationOnIcon />}
       sx={{
-        color: "inherit",
+        color: 'inherit',
         borderRadius: 2,
-        textTransform: "none",
+        textTransform: 'none',
         minWidth: 0,
         px: 1.2,
         maxWidth: { xs: 155, sm: 220 },
-        bgcolor: "rgba(255,255,255,0.10)",
-        "&:hover": {
-          bgcolor: "rgba(255,255,255,0.18)",
+        bgcolor: 'rgba(255,255,255,0.10)',
+        '&:hover': {
+          bgcolor: 'rgba(255,255,255,0.18)',
         },
       }}
     >
-      <Box sx={{ minWidth: 0, textAlign: "left" }}>
+      <Box sx={{ minWidth: 0, textAlign: 'left' }}>
         <Typography
           variant="caption"
           sx={{
-            display: "block",
+            display: 'block',
             opacity: 0.75,
             lineHeight: 1.2,
           }}
@@ -162,14 +272,16 @@ export default function Navbar({
           variant="body2"
           fontWeight={600}
           noWrap
-          sx={{ overflow: "hidden", textOverflow: "ellipsis" }}
+          sx={{
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+          }}
         >
           {locationLabel}
         </Typography>
       </Box>
     </Button>
   );
-
 
   // --------------------------------------------------
   // Desktop navigation
@@ -188,11 +300,11 @@ export default function Navbar({
           onClick={() => navigate(item.view)}
           variant={
             activeView === item.view
-              ? "outlined"
-              : "text"
+              ? 'outlined'
+              : 'text'
           }
           sx={{
-            textTransform: "none",
+            textTransform: 'none',
             fontWeight: activeView === item.view ? 700 : 500,
             borderRadius: 2,
             px: 1.5,
@@ -204,31 +316,51 @@ export default function Navbar({
     </Stack>
   );
 
+  // --------------------------------------------------
+  // Drawer section heading
+  // --------------------------------------------------
+
+  const SectionHeading = ({ children }) => (
+    <Typography
+      sx={{
+        px: 1.5,
+        py: 1,
+        fontSize: 10,
+        fontWeight: 800,
+        color: '#94A3B8',
+        letterSpacing: 1,
+      }}
+    >
+      {children}
+    </Typography>
+  );
 
   // --------------------------------------------------
   // Mobile drawer
   // --------------------------------------------------
 
   const MobileDrawer = () => (
-   <Drawer
-  anchor="right"
-  open={drawerOpen}
-  onClose={() => setDrawerOpen(false)}
-  slotProps={{
-    paper: {
-      sx: {
-        width: { xs: '85%', sm: 340 },
-        maxWidth: 340,
-        borderRadius: '18px 0 0 18px',
-      },
-    },
-  }}
->
+    <Drawer
+      anchor="right"
+      open={drawerOpen}
+      onClose={() => setDrawerOpen(false)}
+      slotProps={{
+        paper: {
+          sx: {
+            width: { xs: '85%', sm: 340 },
+            maxWidth: 340,
+            borderRadius: '18px 0 0 18px',
+            overflow: 'hidden',
+          },
+        },
+      }}
+    >
       <Box
         sx={{
-          display: "flex",
-          flexDirection: "column",
-          height: "100%",
+          display: 'flex',
+          flexDirection: 'column',
+          height: '100%',
+          bgcolor: '#FFFFFF',
         }}
       >
         {/* Drawer header */}
@@ -236,25 +368,29 @@ export default function Navbar({
         <Box
           sx={{
             p: 2.5,
-            bgcolor: "#1d2731",
-            color: "white",
+            bgcolor: '#1D2731',
+            color: '#FFFFFF',
+            flexShrink: 0,
           }}
         >
           <Box
-  sx={{
-    display: 'flex',
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-  }}
->
-            <Typography variant="h6" fontWeight={800}>
+            sx={{
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+            }}
+          >
+            <Typography
+              variant="h6"
+              fontWeight={800}
+              sx={{ letterSpacing: '-0.4px' }}
+            >
               UrbanService
             </Typography>
 
             <IconButton
               onClick={() => setDrawerOpen(false)}
-              sx={{ color: "white" }}
+              sx={{ color: '#FFFFFF' }}
               aria-label="Close menu"
             >
               <CloseIcon />
@@ -263,167 +399,536 @@ export default function Navbar({
 
           {user && (
             <Box
-  sx={{
-    display: 'flex',
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 1.5,
-    mt: 2,
-  }}
->
+              sx={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 1.5,
+                mt: 2,
+                minWidth: 0,
+              }}
+            >
               <Avatar
                 sx={{
-                  bgcolor: "secondary.main",
-                  color: "white",
+                  bgcolor: '#159B83',
+                  color: '#FFFFFF',
+                  width: 42,
+                  height: 42,
+                  fontWeight: 700,
                 }}
               >
-                {user.full_name?.charAt(0)?.toUpperCase() || "U"}
+                {user.full_name?.charAt(0)?.toUpperCase() || 'U'}
               </Avatar>
 
-              <Box sx={{ minWidth: 0 }}>
-                <Typography fontWeight={700} noWrap>
-                  {user.full_name}
+              <Box sx={{ minWidth: 0, flex: 1 }}>
+                <Typography
+                  fontWeight={700}
+                  noWrap
+                  fontSize={13}
+                >
+                  {user.full_name || 'User'}
                 </Typography>
 
                 <Typography
                   variant="caption"
-                  sx={{ opacity: 0.8 }}
+                  sx={{
+                    opacity: 0.75,
+                    fontSize: 10,
+                    textTransform: 'uppercase',
+                  }}
                 >
-                  {user.role}
+                  {user.role?.replace('_', ' ') || 'CUSTOMER'}
                 </Typography>
               </Box>
+
+              {isPartner && (
+                <Chip
+                  label="Partner"
+                  size="small"
+                  sx={{
+                    color: '#D1FAE5',
+                    bgcolor: 'rgba(16,185,129,0.18)',
+                    fontSize: 10,
+                    height: 23,
+                  }}
+                />
+              )}
             </Box>
           )}
         </Box>
 
-
-        {/* Location */}
+        {/* Customer location */}
 
         {isCustomerOrGuest && (
-          <Box sx={{ p: 2 }}>
-            <Typography
-              variant="caption"
-              color="text.secondary"
-              fontWeight={600}
-            >
+          <Box sx={{ p: 2, flexShrink: 0 }}>
+            <SectionHeading>
               YOUR LOCATION
-            </Typography>
+            </SectionHeading>
 
             <Button
               fullWidth
               variant="outlined"
-              startIcon={<LocationOnIcon />}
               onClick={() => {
                 setDrawerOpen(false);
                 setPickerOpen(true);
               }}
               sx={{
-                mt: 1,
-                justifyContent: "flex-start",
-                textTransform: "none",
-                borderRadius: 2,
-                py: 1.2,
+                mt: 0.5,
+                p: 1.3,
+                justifyContent: 'flex-start',
+                textAlign: 'left',
+                textTransform: 'none',
+                borderRadius: 2.5,
+                borderColor: '#DCE4EF',
+                color: '#334155',
+                bgcolor: '#F8FAFC',
+                '&:hover': {
+                  bgcolor: '#EFF6FF',
+                  borderColor: '#93B4E8',
+                },
               }}
             >
-              <Typography variant="body2" noWrap>
-                {locationLabel}
-              </Typography>
+              <LocationOnIcon
+                sx={{
+                  mr: 1.3,
+                  color: '#2563EB',
+                }}
+              />
+
+              <Box sx={{ minWidth: 0, flex: 1 }}>
+                <Typography
+                  fontSize={12}
+                  fontWeight={700}
+                  noWrap
+                >
+                  {locationLabel}
+                </Typography>
+
+                <Typography
+                  fontSize={10}
+                  color="text.secondary"
+                >
+                  Change delivery location
+                </Typography>
+              </Box>
+
+              <ChevronRightIcon fontSize="small" />
             </Button>
           </Box>
         )}
 
-        <Divider />
+        {isCustomerOrGuest && <Divider />}
 
-        {/* Navigation */}
+        {/* Scrollable navigation area */}
 
-        <List sx={{ px: 1.5, py: 1 }}>
-          {navItems.map((item) => (
-            <ListItemButton
-              key={item.view}
-              selected={activeView === item.view}
-              onClick={() => navigate(item.view)}
-              sx={{
-                borderRadius: 2,
-                mb: 0.5,
-                py: 1.3,
-                "&.Mui-selected": {
-                  bgcolor: "#1d2731",
-                  color: "white",
-                  "& .MuiListItemIcon-root": {
-                    color: "white",
-                  },
-                },
-              }}
-            >
-              <Box
+        <Box
+          sx={{
+            flex: 1,
+            minHeight: 0,
+            overflowY: 'auto',
+            overscrollBehavior: 'contain',
+          }}
+        >
+          <List sx={{ px: 1.5, py: 1.5 }}>
+
+            {/* CUSTOMER NAVIGATION */}
+
+            {isCustomerOrGuest && (
+              <>
+                <SectionHeading>
+                  EXPLORE
+                </SectionHeading>
+
+                <ListItemButton
+                  selected={activeView === 'HOME'}
+                  onClick={() => navigate('HOME')}
+                  sx={{
+                    minHeight: 55,
+                    borderRadius: 2.5,
+                    mb: 1,
+                    '&.Mui-selected': {
+                      bgcolor: '#EAF1FC',
+                      color: '#2455A4',
+                    },
+                    '&.Mui-selected:hover': {
+                      bgcolor: '#DFEAFE',
+                    },
+                  }}
+                >
+                  <HomeIcon sx={{ mr: 1.5 }} />
+
+                  <ListItemText
+                    primary="Browse Services"
+                    secondary="Discover services near you"
+                    slotProps={{
+                      primary: {
+                        sx: {
+                          fontSize: 13,
+                          fontWeight: 750,
+                        },
+                      },
+                      secondary: {
+                        sx: { fontSize: 10.5 },
+                      },
+                    }}
+                  />
+
+                  <ChevronRightIcon fontSize="small" />
+                </ListItemButton>
+
+                <SectionHeading>
+                  MY ACTIVITY
+                </SectionHeading>
+
+                <ListItemButton
+                  selected={activeView === 'MY_BOOKINGS'}
+                  onClick={() => navigate('MY_BOOKINGS')}
+                  sx={{
+                    minHeight: 55,
+                    borderRadius: 2,
+                    '&.Mui-selected': {
+                      bgcolor: '#EAF1FC',
+                      color: '#2455A4',
+                    },
+                    '&.Mui-selected:hover': {
+                      bgcolor: '#DFEAFE',
+                    },
+                  }}
+                >
+                  <EventNoteIcon sx={{ mr: 1.5 }} />
+
+                  <ListItemText
+                    primary="My Bookings"
+                    secondary="View and manage your bookings"
+                    slotProps={{
+                      primary: {
+                        sx: {
+                          fontSize: 13,
+                          fontWeight: 700,
+                        },
+                      },
+                      secondary: {
+                        sx: { fontSize: 10.5 },
+                      },
+                    }}
+                  />
+
+                  <ChevronRightIcon fontSize="small" />
+                </ListItemButton>
+              </>
+            )}
+
+            {/* PARTNER NAVIGATION */}
+
+            {isPartner && (
+              <>
+                <ListItemButton
+                  onClick={() =>
+                    navigatePartnerSection('partner-home')
+                  }
+                  sx={{
+                    minHeight: 58,
+                    borderRadius: 2.5,
+                    mb: 1.5,
+                    px: 1.5,
+                    bgcolor: '#EAF1FC',
+                    color: '#2455A4',
+                    '&:hover': {
+                      bgcolor: '#DFEAFE',
+                    },
+                  }}
+                >
+                  <DashboardIcon sx={{ mr: 1.5 }} />
+
+                  <ListItemText
+                    primary="Dashboard"
+                    secondary="Overview of your partner activities"
+                    slotProps={{
+                      primary: {
+                        sx: {
+                          fontSize: 13,
+                          fontWeight: 800,
+                        },
+                      },
+                      secondary: {
+                        sx: {
+                          fontSize: 10,
+                          color: '#64748B',
+                        },
+                      },
+                    }}
+                  />
+
+                  <ChevronRightIcon />
+                </ListItemButton>
+
+                {partnerMenuGroups.map((group) => {
+                  const expanded =
+                    expandedGroup === group.id;
+
+                  return (
+                    <Box
+                      key={group.id}
+                      sx={{ mb: 0.7 }}
+                    >
+                      <ListItemButton
+                        onClick={() =>
+                          setExpandedGroup(
+                            expanded ? null : group.id
+                          )
+                        }
+                        sx={{
+                          minHeight: 49,
+                          borderRadius: 2,
+                          px: 1.5,
+                          color: '#344054',
+                          '&:hover': {
+                            bgcolor: '#F1F5F9',
+                          },
+                        }}
+                      >
+                        <Box
+                          sx={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            mr: 1.5,
+                            color: '#64748B',
+                          }}
+                        >
+                          {group.icon}
+                        </Box>
+
+                        <ListItemText
+                          primary={group.label}
+                          slotProps={{
+                            primary: {
+                              sx: {
+                                fontSize: 10.5,
+                                fontWeight: 800,
+                                letterSpacing: 0.35,
+                                color: '#64748B',
+                              },
+                            },
+                          }}
+                        />
+
+                        {expanded ? (
+                          <ExpandLessIcon
+                            sx={{ color: '#2455A4' }}
+                          />
+                        ) : (
+                          <ExpandMoreIcon
+                            sx={{ color: '#64748B' }}
+                          />
+                        )}
+                      </ListItemButton>
+
+                      <Collapse
+                        in={expanded}
+                        timeout="auto"
+                        unmountOnExit
+                      >
+                        <Box
+                          sx={{
+                            ml: 2.5,
+                            pl: 1.5,
+                            borderLeft: '2px solid #E2E8F0',
+                            mt: 0.5,
+                            mb: 1,
+                          }}
+                        >
+                          {group.items.map((item) => (
+                            <ListItemButton
+                              key={item.target}
+                              onClick={() =>
+                                navigatePartnerSection(item.target)
+                              }
+                              sx={{
+                                minHeight: 55,
+                                borderRadius: 2,
+                                px: 1.5,
+                                py: 0.8,
+                                mb: 0.4,
+                                '&:hover': {
+                                  bgcolor: '#F1F5F9',
+                                },
+                              }}
+                            >
+                              <Box
+                                sx={{
+                                  width: 6,
+                                  height: 6,
+                                  borderRadius: '50%',
+                                  bgcolor: '#94A3B8',
+                                  mr: 1.5,
+                                  flexShrink: 0,
+                                }}
+                              />
+
+                              <ListItemText
+                                primary={item.label}
+                                secondary={item.description}
+                                slotProps={{
+                                  primary: {
+                                    sx: {
+                                      fontSize: 12.5,
+                                      fontWeight: 700,
+                                      color: '#344054',
+                                      lineHeight: 1.5,
+                                    },
+                                  },
+                                  secondary: {
+                                    sx: {
+                                      fontSize: 10,
+                                      color: '#94A3B8',
+                                      lineHeight: 1.4,
+                                      mt: 0.2,
+                                    },
+                                  },
+                                }}
+                              />
+
+                              <ChevronRightIcon
+                                sx={{
+                                  fontSize: 17,
+                                  color: '#94A3B8',
+                                }}
+                              />
+                            </ListItemButton>
+                          ))}
+                        </Box>
+                      </Collapse>
+                    </Box>
+                  );
+                })}
+              </>
+            )}
+
+            {/* ADMIN NAVIGATION */}
+
+            {isAdmin && (
+              <>
+                <SectionHeading>
+                  ADMINISTRATION
+                </SectionHeading>
+
+                <ListItemButton
+                  selected={activeView === 'ADMIN'}
+                  onClick={() => navigate('ADMIN')}
+                  sx={{
+                    minHeight: 55,
+                    borderRadius: 2.5,
+                    '&.Mui-selected': {
+                      bgcolor: '#EAF1FC',
+                      color: '#2455A4',
+                    },
+                    '&.Mui-selected:hover': {
+                      bgcolor: '#DFEAFE',
+                    },
+                  }}
+                >
+                  <DashboardIcon sx={{ mr: 1.5 }} />
+
+                  <ListItemText
+                    primary="Admin Dashboard"
+                    secondary={
+                      user?.role === 'ZONAL_ADMIN'
+                        ? 'Manage zonal operations'
+                        : 'Manage platform operations'
+                    }
+                    slotProps={{
+                      primary: {
+                        sx: {
+                          fontSize: 13,
+                          fontWeight: 750,
+                        },
+                      },
+                      secondary: {
+                        sx: { fontSize: 10.5 },
+                      },
+                    }}
+                  />
+
+                  <ChevronRightIcon fontSize="small" />
+                </ListItemButton>
+              </>
+            )}
+
+            {/* GUEST LOGIN */}
+
+            {!user && (
+              <ListItemButton
+                onClick={() => navigate('LOGIN')}
                 sx={{
-                  mr: 1.5,
-                  display: "flex",
-                  alignItems: "center",
+                  borderRadius: 2,
+                  mt: 1.5,
+                  minHeight: 48,
+                  bgcolor: '#F8FAFC',
+                  '&:hover': {
+                    bgcolor: '#EFF6FF',
+                  },
                 }}
               >
-                {item.icon}
-              </Box>
+                <LoginIcon sx={{ mr: 1.5 }} />
 
-              
-<ListItemText
-  primary={item.label}
-  slotProps={{
-    primary: {
-      sx: {
-        fontWeight: 600,
-      },
-    },
-  }}
-/>
+                <ListItemText
+                  primary="Login / Register"
+                  slotProps={{
+                    primary: {
+                      sx: {
+                        fontSize: 13,
+                        fontWeight: 700,
+                      },
+                    },
+                  }}
+                />
+              </ListItemButton>
+            )}
 
-            </ListItemButton>
-          ))}
+          </List>
+        </Box>
 
-          {!user && (
-            <ListItemButton
-              onClick={() => navigate("LOGIN")}
-              sx={{ borderRadius: 2, py: 1.3 }}
+        {/* Fixed bottom area */}
+
+        {isCustomerOrGuest &&
+          activeView === 'HOME' && (
+            <Box
+              sx={{
+                px: 2,
+                pb: 2,
+                flexShrink: 0,
+              }}
             >
-              <LoginIcon sx={{ mr: 1.5 }} />
-              <ListItemText
-                primary="Login / Register"
-                primaryTypographyProps={{
-                  fontWeight: 600,
-                }}
-              />
-            </ListItemButton>
+              <InstallAppButton />
+            </Box>
           )}
-        </List>
-
-        <Box sx={{ flexGrow: 1 }} />
-
-        {/* Install app */}
-
-        {isCustomerOrGuest && activeView === "HOME" && (
-          <Box sx={{ px: 2, pb: 2 }}>
-            <InstallAppButton />
-          </Box>
-        )}
-
-        {/* Logout */}
 
         {user && (
           <>
             <Divider />
 
-            <Box sx={{ p: 2 }}>
+            <Box
+              sx={{
+                p: 2,
+                flexShrink: 0,
+                bgcolor: '#FFFFFF',
+              }}
+            >
               <Button
                 fullWidth
                 color="error"
-                variant="outlined"
+                variant="contained"
                 startIcon={<LogoutIcon />}
                 onClick={handleLogout}
                 sx={{
-                  borderRadius: 2,
+                  borderRadius: 2.5,
                   py: 1.2,
-                  textTransform: "none",
+                  textTransform: 'none',
                   fontWeight: 700,
+                  borderColor: '#E8B9BD',
+                  '&:hover': {
+                    bgcolor: '#FFF5F5',
+                    borderColor: '#DC2626',
+                  },
                 }}
               >
                 Logout
@@ -435,7 +940,6 @@ export default function Navbar({
     </Drawer>
   );
 
-
   // --------------------------------------------------
   // Main Navbar
   // --------------------------------------------------
@@ -443,17 +947,17 @@ export default function Navbar({
   return (
     <>
       <AppBar
-  position="sticky"
-  elevation={0}
-  sx={{
-    width: '100%',
-    maxWidth: '100%',
-    boxSizing: 'border-box',
-    flexShrink: 0,
-    bgcolor: '#1d2731',
-    borderBottom: '1px solid rgba(255,255,255,0.12)',
-  }}
->
+        position="sticky"
+        elevation={0}
+        sx={{
+          width: '100%',
+          maxWidth: '100%',
+          boxSizing: 'border-box',
+          flexShrink: 0,
+          bgcolor: '#1D2731',
+          borderBottom: '1px solid rgba(255,255,255,0.12)',
+        }}
+      >
         <Toolbar
           sx={{
             minHeight: { xs: 60, md: 72 },
@@ -468,16 +972,15 @@ export default function Navbar({
             fontWeight={800}
             onClick={handleBrandClick}
             sx={{
-              cursor: "pointer",
-              letterSpacing: "-0.7px",
-              whiteSpace: "nowrap",
-              fontSize: { xs: "1.2rem", md: "1.5rem" },
+              cursor: 'pointer',
+              letterSpacing: '-0.7px',
+              whiteSpace: 'nowrap',
+              fontSize: { xs: '1.2rem', md: '1.5rem' },
               mr: { md: 2 },
             }}
           >
             UrbanService
           </Typography>
-
 
           {/* Desktop navigation */}
 
@@ -485,13 +988,12 @@ export default function Navbar({
 
           <Box sx={{ flexGrow: 1 }} />
 
-
           {/* Location */}
 
-          {isCustomerOrGuest && activeView === "HOME" && (
-            <LocationButton />
-          )}
-
+          {isCustomerOrGuest &&
+            activeView === 'HOME' && (
+              <LocationButton />
+            )}
 
           {/* Desktop actions */}
 
@@ -502,65 +1004,66 @@ export default function Navbar({
               spacing={1.2}
               sx={{ ml: 1 }}
             >
-              {isCustomerOrGuest && activeView === "HOME" && (
-                <InstallAppButton />
-              )}
+              {isCustomerOrGuest &&
+                activeView === 'HOME' && (
+                  <InstallAppButton />
+                )}
 
               {user ? (
-                    <Box
-                      sx={{
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: 1.5,
-                        flexShrink: 0,
-                      }}
-                    >
-                      <Box
-                        component="span"
-                        sx={{
-                          fontSize: "0.875rem",
-                          fontWeight: 600,
-                          color: "#ffffff",
-                          whiteSpace: "nowrap",
-                          lineHeight: 1,
-                        }}
-                      >
-                        {user.full_name}
-                      </Box>
+                <Box
+                  sx={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 1.5,
+                    flexShrink: 0,
+                  }}
+                >
+                  <Box
+                    component="span"
+                    sx={{
+                      fontSize: '0.875rem',
+                      fontWeight: 600,
+                      color: '#FFFFFF',
+                      whiteSpace: 'nowrap',
+                      lineHeight: 1,
+                    }}
+                  >
+                    {user.full_name}
+                  </Box>
 
-                      <Button
-                        color="inherit"
-                        variant="outlined"
-                        size="small"
-                        onClick={handleLogout}
-                        sx={{
-                          textTransform: "none",
-                          fontWeight: 600,
-                          whiteSpace: "nowrap",
-                          flexShrink: 0,
-                          lineHeight: 1.2,
-                          minHeight: 32,
-                          py: 0.5,
-                          px: 1.5,
-                          borderRadius: 2,
-                          borderColor: "rgba(255,255,255,0.35)",
-                          "&:hover": {
-                            borderColor: "rgba(255,255,255,0.7)",
-                            bgcolor: "rgba(255,255,255,0.1)",
-                          },
-                        }}
-                      >
-                        Logout
-                      </Button>
-                    </Box>
-                  ) : (
+                  <Button
+                    color="inherit"
+                    variant="outlined"
+                    size="small"
+                    onClick={handleLogout}
+                    sx={{
+                      textTransform: 'none',
+                      fontWeight: 600,
+                      whiteSpace: 'nowrap',
+                      flexShrink: 0,
+                      lineHeight: 1.2,
+                      minHeight: 32,
+                      py: 0.5,
+                      px: 1.5,
+                      borderRadius: 2,
+                      borderColor: 'rgba(255,255,255,0.35)',
+                      '&:hover': {
+                        borderColor: 'rgba(255,255,255,0.7)',
+                        bgcolor: 'rgba(255,255,255,0.1)',
+                      },
+                    }}
+                  >
+                    Logout
+                  </Button>
+                </Box>
+              ) : (
                 <Button
                   color="inherit"
                   variant="outlined"
-                  onClick={() => navigate("LOGIN")}
+                  onClick={() => navigate('LOGIN')}
                   sx={{
                     borderRadius: 2,
-                    textTransform: "none",
+                    textTransform: 'none',
                     fontWeight: 700,
                   }}
                 >
@@ -569,7 +1072,6 @@ export default function Navbar({
               )}
             </Stack>
           )}
-
 
           {/* Mobile menu button */}
 
@@ -580,7 +1082,7 @@ export default function Navbar({
               aria-label="Open navigation menu"
               sx={{
                 ml: 0.5,
-                border: "1px solid rgba(255,255,255,0.3)",
+                border: '1px solid rgba(255,255,255,0.3)',
                 borderRadius: 2,
               }}
             >
