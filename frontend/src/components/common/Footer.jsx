@@ -141,7 +141,7 @@ export default function Footer() {
       letterSpacing: -0.5,
     }}
   >
-    UrbanService
+    UrbaneX
   </Typography>
 </Box>
 
@@ -259,10 +259,10 @@ export default function Footer() {
               lineHeight: 1.7,
             }}
           >
-            © {new Date().getFullYear()} UrbaneX. All rights reserved.
+            © {new Date().getFullYear()} UrbaneX. All rights reserved. Quality service. Trusted professionals.
           </Typography>
 
-          <Typography
+          {/*<Typography
             sx={{
               fontSize: 11,
               color: '#8585A2',
@@ -270,7 +270,7 @@ export default function Footer() {
             }}
           >
             Quality service. Trusted professionals.
-          </Typography>
+          </Typography>*/}
         </Box>
       </Box>
     </Box>
