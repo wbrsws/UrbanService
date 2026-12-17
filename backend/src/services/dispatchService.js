@@ -176,7 +176,6 @@ function validateCandidate({
   ) {
     throw new Error('A valid zoneId is required for dispatch.');
   }
-
   if (
     !Number.isInteger(Number(serviceId)) ||
     Number(serviceId) <= 0
@@ -367,9 +366,11 @@ export async function findAvailablePartner(
   quantity = 1,
   bufferMinutes = DEFAULT_BUFFER_MINUTES,
 },
+
   dbClient = null
 ) {
   validateCandidate({
+    serviceId,
     zoneId,
     category,
     scheduledDate,
