@@ -153,14 +153,13 @@ export default function Footer() {
                 lineHeight: 1.7,
               }}
             >
-              Local home services, delivered by trusted professionals across
-              active service zones.
+              Home services by trusted professionals in active service zones.
             </Typography>
           </Box>
 
           {/* Safety measures */}
           <Box sx={{ minWidth: 0 }}>
-            <Typography sx={sectionHeadingSx}>Safety Measures</Typography>
+            <Typography sx={sectionHeadingSx}>Customer First</Typography>
 
             <Stack spacing={0.55}>
               <Box sx={featureSx}>
@@ -172,7 +171,7 @@ export default function Footer() {
                           }}
                 />
                 <Typography sx={{ fontSize: 'inherit', lineHeight: 'inherit' }}>
-                  KYC-Verified Technicians
+                  Verified Professionals
                 </Typography>
               </Box>
 
@@ -186,7 +185,7 @@ export default function Footer() {
                   }}
                 />
                 <Typography sx={{ fontSize: 'inherit', lineHeight: 'inherit' }}>
-                  COD. No Advance Payment
+                  Payment after Service
                 </Typography>
               </Box>
             </Stack>
@@ -260,7 +259,7 @@ export default function Footer() {
               lineHeight: 1.7,
             }}
           >
-            © {new Date().getFullYear()} UrbanService. All rights reserved.
+            © {new Date().getFullYear()} UrbaneX. All rights reserved.
           </Typography>
 
           <Typography
