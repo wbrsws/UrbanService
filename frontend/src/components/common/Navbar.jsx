@@ -39,7 +39,7 @@ import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
 
 import { useLocation } from '../../context/LocationContext';
-import InstallAppButton from '../AppButton/InstallAppButton';
+//import InstallAppButton from '../AppButton/InstallAppButton';
 
 export default function Navbar({
   user,
@@ -898,7 +898,7 @@ export default function Navbar({
                 flexShrink: 0,
               }}
             >
-              <InstallAppButton />
+             
             </Box>
           )}
 
@@ -1004,10 +1004,7 @@ export default function Navbar({
               spacing={1.2}
               sx={{ ml: 1 }}
             >
-              {isCustomerOrGuest &&
-                activeView === 'HOME' && (
-                  <InstallAppButton />
-                )}
+           
 
               {user ? (
                 <Box
