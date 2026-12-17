@@ -314,10 +314,12 @@ export async function createBooking(req, res, next) {
     }
 
     // 3. Auto-dispatch an available, unregistered verified partner in this zone & category
+
+    
 const matchedPartner = await findAvailablePartner(
   {
+    serviceId: service.id, // Required by dispatchService
     zoneId: verifiedZone.id,
-    serviceId: service.id,
     category: service.category,
     scheduledDate,
     scheduledSlot,
