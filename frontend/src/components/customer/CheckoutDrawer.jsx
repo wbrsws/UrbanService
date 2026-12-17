@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import {
-  Drawer,
+  Dialog,
   Box,
   Typography,
   Stack,
@@ -429,31 +429,55 @@ export default function CheckoutDrawer({
   const todayIstStr = getIstDateString(0);
 
   return (
-    <Drawer
-      anchor="right"
-      open={open}
-      onClose={handleClose}
-      slotProps={{
-        paper: {
-          sx: {
-            width: { xs: '100%', sm: 440, md: 460 },
-            maxWidth: '100%',
-            bgcolor: '#FFFFFF',
-          },
-        },
-      }}
-    >
+     <Dialog
+  open={open}
+  onClose={handleClose}
+  fullWidth
+  maxWidth="sm"
+  scroll="paper"
+  slotProps={{
+    backdrop: {
+      sx: {
+        backgroundColor: 'rgba(8, 12, 28, 0.72)',
+        backdropFilter: 'blur(7px)',
+        WebkitBackdropFilter: 'blur(7px)',
+      },
+    },
+    paper: {
+      sx: {
+        width: '80%',
+        maxWidth: { xs: 'calc(100% - 24px)', sm: 440 },
+        maxHeight: 'calc(100dvh - 32px)',
+        m: { xs: 1.5, sm: 2 },
+        borderRadius: { xs: '10px', sm: '12px' },
+        bgcolor: '#FFFFFF',
+        overflow: 'hidden',
+        boxShadow: '0 24px 80px rgba(0,0,0,0.30)',
+      },
+    },
+  }}
+>
       <Box
-        sx={{
-          width: '100%',
-          boxSizing: 'border-box',
-          p: { xs: 1.75, sm: 2.5, md: 3 },
-          pt: { xs: 1.5, sm: 2.5 },
-          height: '100%',
-          overflowY: 'auto',
-          pb: { xs: 3, sm: 3 },
-        }}
-      >
+  sx={{
+    width: '100%',
+    boxSizing: 'border-box',
+    p: { xs: 1.75, sm: 2.5, md: 3 },
+    pt: { xs: 1.5, sm: 2.5 },
+    flex: 1,
+    minHeight: 0,
+    overflowY: 'auto',
+    overflowX: 'hidden',
+    pb: { xs: 3, sm: 3 },
+    scrollbarWidth: 'thin',
+    '&::-webkit-scrollbar': {
+      width: '5px',
+    },
+    '&::-webkit-scrollbar-thumb': {
+      backgroundColor: '#CBD5E1',
+      borderRadius: 5,
+    },
+  }}
+>
         <Box
           sx={{
             display: 'flex',
@@ -466,7 +490,7 @@ export default function CheckoutDrawer({
             px: { xs: 2, sm: 2.5, md: 3 },
             py: { xs: 1.8, sm: 2.2 },
             color: '#FFFFFF',
-            background: 'linear-gradient(115deg, #8830a3 0%, #9438ca 55%, #760880 100%)',
+            bgcolor: "#1d2731",
             boxShadow: '0 4px 14px rgba(67, 56, 202, 0.18)',
           }}
         >
@@ -853,6 +877,6 @@ export default function CheckoutDrawer({
           </Box>
         )}
       </Box>
-    </Drawer>
+    </Dialog>
   );
 }
