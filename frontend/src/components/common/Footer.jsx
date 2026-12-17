@@ -141,7 +141,7 @@ export default function Footer() {
       letterSpacing: -0.5,
     }}
   >
-    UrbaneX
+    Urbanez
   </Typography>
 </Box>
 
@@ -153,7 +153,7 @@ export default function Footer() {
                 lineHeight: 1.7,
               }}
             >
-              Home services by trusted pertners in active service zones.
+              Services at your home by trusted pertners in active service zones.
             </Typography>
           </Box>
 
@@ -259,7 +259,7 @@ export default function Footer() {
               lineHeight: 1.7,
             }}
           >
-            © {new Date().getFullYear()} UrbaneX. All rights reserved. Quality and Trusted Service.
+            © {new Date().getFullYear()} Urbanez. All rights reserved. Quality and Trusted Service.
           </Typography>
 
           {/*<Typography
