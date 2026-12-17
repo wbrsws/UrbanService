@@ -153,7 +153,7 @@ export default function Footer() {
                 lineHeight: 1.7,
               }}
             >
-              Services at ur home by trusted pertners in active service zones.
+              Services at ur home by our verified and trusted Professionals.
             </Typography>
           </Box>
 
