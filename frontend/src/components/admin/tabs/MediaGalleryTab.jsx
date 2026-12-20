@@ -760,18 +760,34 @@ useEffect(() => {
     <Box sx={{ position: 'relative', overflow: 'hidden', bgcolor: '#f1f5f9' }}>
       <MediaAssetThumbnail asset={asset} compact={compact} />
       <Chip
-        size="small"
-        icon={asset.media_type === 'VIDEO' ? <MovieOutlinedIcon /> : <ImageOutlinedIcon />}
-        label={asset.media_type === 'VIDEO' ? 'VIDEO' : 'IMAGE'}
-        sx={{
-          position: 'absolute',
-          top: 10,
-          left: 10,
-          bgcolor: 'rgba(255,255,255,.94)',
-          fontWeight: 800,
-          fontSize: 10,
-        }}
-      />
+  size="small"
+  icon={
+    asset.media_type === 'VIDEO'
+      ? <MovieOutlinedIcon />
+      : <ImageOutlinedIcon />
+  }
+  label={asset.media_type === 'VIDEO' ? 'VIDEO' : 'IMAGE'}
+  sx={{
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    zIndex: 3,
+    height: 25,
+    bgcolor: 'rgba(255,255,255,0.96)',
+    color: '#1565c0',
+    fontWeight: 700,
+    fontSize: 10,
+    borderRadius: '6px',
+    '& .MuiChip-icon': {
+      fontSize: 15,
+      color: '#1565c0',
+      ml: 0.7,
+    },
+    '& .MuiChip-label': {
+      px: 0.8,
+    },
+  }}
+/>
       {asset.media_type === 'VIDEO' && (
         <Box
           sx={{
