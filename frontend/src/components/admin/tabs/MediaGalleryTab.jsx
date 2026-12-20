@@ -10,6 +10,7 @@ import {
   CardMedia,
   Chip,
   CircularProgress,
+  LinearProgress,
   Dialog,
   DialogActions,
   DialogContent,
@@ -93,6 +94,7 @@ export default function MediaGalleryTab() {
   const [assetsLoading, setAssetsLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
 
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -182,6 +184,8 @@ export default function MediaGalleryTab() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedGallery?.id]);
 
+  // These totals are supplied by getMediaGalleries in the backend.
+  // Display zero rather than misleading placeholder text when there are no files.
   const imageCount = galleries.reduce(
     (total, gallery) => total + Number(gallery.image_count || 0),
     0
@@ -345,6 +349,8 @@ export default function MediaGalleryTab() {
 
     if (!files.length) return;
 
+    setError('');
+    setNotice('');
     const validFiles = [];
     const rejected = [];
 
@@ -370,7 +376,11 @@ export default function MediaGalleryTab() {
     } else {
       setSelectedFiles(combined);
       setError(
-        rejected.length ? rejected.join('. ') : ''
+        rejected.length
+          ? rejected.join('. ')
+          : validFiles.length
+            ? ''
+            : 'No supported files were selected.'
       );
     }
   };
@@ -399,13 +409,26 @@ export default function MediaGalleryTab() {
     });
 
     setUploading(true);
+    setUploadProgress(0);
     setError('');
     setNotice('');
 
     try {
       const { data } = await axiosClient.post(
         `/admin/media/galleries/${selectedGallery.id}/assets`,
-        formData
+        formData,
+        {
+          // The browser must set multipart/form-data with its boundary.
+          // Override the axios instance's JSON default for this request.
+          headers: { 'Content-Type': undefined },
+          onUploadProgress: (event) => {
+            if (event.total) {
+              setUploadProgress(
+                Math.min(100, Math.round((event.loaded * 100) / event.total))
+              );
+            }
+          },
+        }
       );
 
       setNotice(
@@ -413,6 +436,7 @@ export default function MediaGalleryTab() {
       );
 
       setSelectedFiles([]);
+      setUploadProgress(100);
       await Promise.all([
         loadAssets(selectedGallery.id),
         loadGalleries(),
@@ -421,6 +445,7 @@ export default function MediaGalleryTab() {
       setError(getErrorMessage(err, 'Media upload failed.'));
     } finally {
       setUploading(false);
+      setUploadProgress(0);
     }
   };
 
@@ -584,7 +609,17 @@ export default function MediaGalleryTab() {
   }
 
   return (
-    <Box>
+    <Box
+      sx={{
+        width: '100%',
+        maxWidth: 1480,
+        mx: 'auto',
+        px: { xs: 1, sm: 2, md: 2.5 },
+        py: { xs: 1.5, md: 2.5 },
+        '& .MuiCard-root': { borderColor: 'rgba(148,163,184,.24)' },
+        '& .MuiButton-root': { textTransform: 'none', fontWeight: 700, borderRadius: 2.5 },
+      }}
+    >
       {/* Header */}
       <Stack
         direction={{ xs: 'column', sm: 'row' }}
@@ -594,11 +629,16 @@ export default function MediaGalleryTab() {
         mb={3}
       >
         <Box>
-          <Typography variant="h5" fontWeight={800}>
-            Media Gallery
+          <Typography
+            variant="h4"
+            fontWeight={800}
+            letterSpacing="-0.035em"
+            sx={{ fontSize: { xs: '1.55rem', sm: '2rem' }, color: '#172554' }}
+          >
+            Media Library
           </Typography>
-          <Typography variant="body2" color="text.secondary">
-            Manage images and videos used throughout UrbanService.
+          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+            Organise, preview and manage the images and videos used across UrbanService.
           </Typography>
         </Box>
 
@@ -672,13 +712,13 @@ export default function MediaGalleryTab() {
           },
           {
             label: 'Images',
-            value: imageCount || 'View gallery',
+            value: imageCount,
             icon: <ImageOutlinedIcon />,
             color: '#7b4bc4',
           },
           {
             label: 'Videos',
-            value: videoCount || 'View gallery',
+            value: videoCount,
             icon: <MovieOutlinedIcon />,
             color: '#d97706',
           },
@@ -686,7 +726,7 @@ export default function MediaGalleryTab() {
           <Card
             key={item.label}
             variant="outlined"
-            sx={{ borderRadius: 3 }}
+            sx={{ borderRadius: 3, height: '100%', boxShadow: '0 3px 14px rgba(15,23,42,.035)', transition: 'box-shadow .2s ease, transform .2s ease', '&:hover': { boxShadow: '0 8px 24px rgba(15,23,42,.07)', transform: 'translateY(-2px)' } }}
           >
             <CardContent>
               <Stack direction="row" spacing={1.5} alignItems="center">
@@ -781,6 +821,7 @@ export default function MediaGalleryTab() {
                 onClick={() => handleSelectGallery(gallery)}
                 sx={{
                   borderRadius: 3,
+                  boxShadow: selected ? '0 8px 24px rgba(37,99,235,.10)' : '0 2px 10px rgba(15,23,42,.025)',
                   cursor: 'pointer',
                   transition: 'all .2s ease',
                   borderColor: selected ? 'primary.main' : 'divider',
@@ -913,7 +954,7 @@ export default function MediaGalleryTab() {
       {selectedGallery && (
         <Card
           variant="outlined"
-          sx={{ borderRadius: 3, overflow: 'hidden' }}
+          sx={{ borderRadius: 3, overflow: 'hidden', boxShadow: '0 8px 28px rgba(15,23,42,.045)' }}
         >
           <CardContent>
             <Stack
@@ -965,18 +1006,29 @@ export default function MediaGalleryTab() {
             />
 
             <Box
-              onClick={() => fileInputRef.current?.click()}
+              role="button"
+              tabIndex={0}
+              aria-label="Select images or videos to upload"
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ') {
+                  event.preventDefault();
+                  fileInputRef.current?.click();
+                }
+              }}
+              onClick={() => !uploading && fileInputRef.current?.click()}
               sx={{
                 border: '2px dashed',
                 borderColor: 'divider',
                 borderRadius: 3,
-                p: { xs: 2, sm: 3 },
+                p: { xs: 2.5, sm: 3.5 },
+                outline: 'none',
+                transition: 'all .2s ease',
                 textAlign: 'center',
                 cursor: 'pointer',
-                bgcolor: 'action.hover',
+                bgcolor: 'rgba(37,99,235,.035)',
                 '&:hover': {
                   borderColor: 'primary.main',
-                  bgcolor: 'action.selected',
+                  bgcolor: 'rgba(37,99,235,.07)',
                 },
               }}
             >
@@ -1052,10 +1104,28 @@ export default function MediaGalleryTab() {
                   ))}
                 </Stack>
 
+                {uploading && (
+                  <Box sx={{ mt: 2 }}>
+                    <Stack direction="row" justifyContent="space-between" mb={0.75}>
+                      <Typography variant="caption" color="text.secondary">
+                        Uploading files to secure media storage
+                      </Typography>
+                      <Typography variant="caption" fontWeight={700}>
+                        {uploadProgress}%
+                      </Typography>
+                    </Stack>
+                    <LinearProgress
+                      variant={uploadProgress ? 'determinate' : 'indeterminate'}
+                      value={uploadProgress}
+                      sx={{ height: 7, borderRadius: 99 }}
+                    />
+                  </Box>
+                )}
+
                 <Button
                   fullWidth
                   variant="contained"
-                  sx={{ mt: 2 }}
+                  sx={{ mt: 2, py: 1.2, borderRadius: 2.5, fontWeight: 700 }}
                   startIcon={
                     uploading ? (
                       <CircularProgress size={17} color="inherit" />
@@ -1063,7 +1133,7 @@ export default function MediaGalleryTab() {
                       <CloudUploadOutlinedIcon />
                     )
                   }
-                  disabled={uploading}
+                  disabled={uploading || selectedFiles.length === 0}
                   onClick={handleUpload}
                 >
                   {uploading
@@ -1143,8 +1213,11 @@ export default function MediaGalleryTab() {
                       key={asset.id}
                       variant="outlined"
                       sx={{
-                        borderRadius: 2.5,
+                        borderRadius: 3,
                         overflow: 'hidden',
+                        boxShadow: '0 2px 10px rgba(15,23,42,.035)',
+                        transition: 'transform .2s ease, box-shadow .2s ease',
+                        '&:hover': { transform: 'translateY(-3px)', boxShadow: '0 10px 24px rgba(15,23,42,.10)' },
                         minWidth: 0,
                       }}
                     >
