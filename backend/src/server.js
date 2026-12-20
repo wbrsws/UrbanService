@@ -22,33 +22,34 @@ const PORT = process.env.PORT || 5000;
 const allowedOrigins = [
   'http://localhost:5173',
   'http://127.0.0.1:5173',
-  'https://urban-service-kohl.vercel.app',
+  'https://urban-service-vc16.vercel.app',
 ];
 
-// Security middleware
-app.use(helmet());
-
-// CORS configuration
-app.use(cors({
+const corsOptions = {
   origin: (origin, callback) => {
-    // Allow requests without an Origin header
     if (!origin || allowedOrigins.includes(origin)) {
       return callback(null, true);
     }
 
-    return callback(
-      new Error(`CORS blocked for origin: ${origin}`)
-    );
+    console.warn('[CORS BLOCKED]', origin);
+    return callback(new Error(`CORS blocked for origin: ${origin}`));
   },
   credentials: true,
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
-}));
+  optionsSuccessStatus: 204,
+};
+
+// Security middleware
+app.use(helmet());
+
+// CORS must run before API routes and error handling
+app.use(cors(corsOptions));
 
 // Body parser
 app.use(express.json());
 
-// Health check including DB connectivity
+// Health check
 app.get('/health', async (req, res) => {
   try {
     await pool.query('SELECT 1');
@@ -58,7 +59,7 @@ app.get('/health', async (req, res) => {
       database: 'connected',
     });
   } catch (err) {
-    console.error('Health check failed:', err);
+    console.error('[HEALTH CHECK ERROR]', err);
 
     res.status(500).json({
       status: 'error',
@@ -85,7 +86,12 @@ app.use((req, res) => {
 // Centralized error handler
 app.use(errorHandler);
 
-// Start server
-app.listen(PORT, () => {
-  console.log(`Backend server running on http://localhost:${PORT}`);
-});
+// Start server only when running directly.
+// Useful if Vercel imports this app as a serverless function.
+if (process.env.NODE_ENV !== 'production') {
+  app.listen(PORT, () => {
+    console.log(`Backend server running on http://localhost:${PORT}`);
+  });
+}
+
+export default app;
