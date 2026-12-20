@@ -440,35 +440,36 @@ useEffect(() => {
           }}
         >
           {/* App logo */}
-          <Box
-            sx={{
-              width: 76,
-              height: 76,
-              borderRadius: 3,
-              bgcolor: '#0f0f0f',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              mx: 'auto',
-              mt: -4.5,
-              position: 'relative',
-              zIndex: 2,
-              border: '4px solid #FFFFFF',
-              boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
-            }}
-          >
-            <Typography
-              sx={{
-                fontSize: 39,
-                fontWeight: 1000,
-                color: '#fdfdfd',
-                letterSpacing: -3,
-              }}
-            >
-              Ux
-            </Typography>
-          </Box>
-
+         <Box
+  sx={{
+    width: 76,
+    height: 76,
+    borderRadius: 3,
+    bgcolor: '#0f0f0f',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    mx: 'auto',
+    mt: -4.5,
+    position: 'relative',
+    zIndex: 2,
+    border: '4px solid #FFFFFF',
+    boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
+    overflow: 'hidden',
+  }}
+>
+  <Box
+    component="img"
+    src="/pwa-512x512.png"
+    alt="UrbaneX Logo"
+    sx={{
+      width: '100%',
+      height: '100%',
+      objectFit: 'contain',
+      p: 0.5,
+    }}
+  />
+</Box>
           <Typography
             sx={{
               mt: 2,
