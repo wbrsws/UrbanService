@@ -12,6 +12,7 @@ import bookingRoutes from './routes/bookingRoutes.js';
 import adminRoutes from './routes/adminRoutes.js';
 import reviewRoutes from './routes/reviewRoutes.js';
 import serviceRoutes from './routes/serviceRoutes.js';
+import mediaRoutes from './routes/mediaRoutes.js';
 
 dotenv.config();
 
@@ -74,7 +75,7 @@ app.use('/api/services', serviceRoutes);
 app.use('/api/partners', partnerRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/admin', adminRoutes);
-console.log('[SERVER] Admin routes mounted at /api/admin');
+app.use('/api/media', mediaRoutes);
 app.use('/api/reviews', reviewRoutes);
 
 // 404 fallback

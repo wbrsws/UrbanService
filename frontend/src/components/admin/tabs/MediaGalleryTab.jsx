@@ -7,7 +7,6 @@ import {
   Button,
   Card,
   CardContent,
-  CardMedia,
   Chip,
   CircularProgress,
   LinearProgress,
@@ -46,8 +45,11 @@ import InsertDriveFileOutlinedIcon from '@mui/icons-material/InsertDriveFileOutl
 import axiosClient from '../../../api/axiosClient';
 
 const PAGE_SIZE = 12;
-const MAX_FILES = 20;
-const MAX_FILE_SIZE = 20 * 1024 * 1024;
+
+// Vercel request body limit is approximately 4.5 MB.
+// Upload one file at a time to leave room for multipart overhead.
+const MAX_FILES = 1;
+const MAX_FILE_SIZE = 4 * 1024 * 1024;
 
 const GALLERY_CATEGORIES = [
   'GENERAL',
@@ -77,11 +79,154 @@ const getErrorMessage = (error, fallback) =>
   error.message ||
   fallback;
 
+const getMediaUrl = (path) => {
+  if (!path) return '';
+
+  try {
+    const apiBase = new URL(
+      axiosClient.defaults.baseURL,
+      window.location.origin
+    );
+
+    return new URL(path, apiBase.origin).toString();
+  } catch {
+    return path;
+  }
+};
+
 const emptyGallery = {
   gallery_name: '',
   description: '',
   category: 'GENERAL',
 };
+
+/**
+ * Loads media through the authenticated admin endpoint. A regular <img src>
+ * request cannot attach the Bearer token configured in axiosClient.
+ */
+function MediaAssetThumbnail({ asset, compact = false }) {
+  const [mediaUrl, setMediaUrl] = useState('');
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    let objectUrl = null;
+
+    const fetchMedia = async () => {
+      setLoading(true);
+      setFailed(false);
+      setMediaUrl('');
+
+      try {
+        const response = await axiosClient.get(
+          `/admin/media/assets/${asset.id}/content`,
+          { responseType: 'blob' }
+        );
+
+        const blob = response.data instanceof Blob
+          ? response.data
+          : new Blob([response.data], {
+              type: asset.mime_type || 'application/octet-stream',
+            });
+
+        objectUrl = URL.createObjectURL(blob);
+
+        if (!cancelled) {
+          setMediaUrl(objectUrl);
+        } else {
+          URL.revokeObjectURL(objectUrl);
+        }
+      } catch {
+        if (!cancelled) setFailed(true);
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    };
+
+    fetchMedia();
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [asset.id, asset.mime_type]);
+
+  const height = compact ? 128 : 220;
+
+  if (loading) {
+    return (
+      <Box
+        sx={{
+          height,
+          display: 'grid',
+          placeItems: 'center',
+          bgcolor: '#f1f5f9',
+        }}
+      >
+        <CircularProgress size={compact ? 22 : 28} />
+      </Box>
+    );
+  }
+
+  if (failed || !mediaUrl) {
+    return (
+      <Box
+        sx={{
+          height,
+          display: 'grid',
+          placeItems: 'center',
+          bgcolor: '#f1f5f9',
+          color: 'text.secondary',
+        }}
+      >
+        <Stack alignItems="center" spacing={0.5}>
+          {asset.media_type === 'VIDEO' ? (
+            <MovieOutlinedIcon sx={{ fontSize: 38 }} />
+          ) : (
+            <ImageOutlinedIcon sx={{ fontSize: 38 }} />
+          )}
+          <Typography variant="caption">Preview unavailable</Typography>
+        </Stack>
+      </Box>
+    );
+  }
+
+  if (asset.media_type === 'VIDEO') {
+    return (
+      <Box
+        component="video"
+        src={mediaUrl}
+        muted
+        playsInline
+        preload="metadata"
+        sx={{
+          display: 'block',
+          width: '100%',
+          height,
+          objectFit: 'contain',
+          bgcolor: '#0f172a',
+        }}
+      />
+    );
+  }
+
+  return (
+    <Box
+      component="img"
+      src={mediaUrl}
+      alt={asset.title || 'Uploaded media'}
+      loading="lazy"
+      sx={{
+        display: 'block',
+        width: '100%',
+        height,
+        objectFit: 'cover',
+        bgcolor: '#f0f2f5',
+      }}
+    />
+  );
+}
 
 export default function MediaGalleryTab() {
   const fileInputRef = useRef(null);
@@ -114,6 +259,9 @@ export default function MediaGalleryTab() {
   });
 
   const [previewAsset, setPreviewAsset] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState('');
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState('');
   const [selectedFiles, setSelectedFiles] = useState([]);
   const [filterType, setFilterType] = useState('ALL');
   const [page, setPage] = useState(1);
@@ -183,6 +331,67 @@ export default function MediaGalleryTab() {
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selectedGallery?.id]);
+
+
+
+useEffect(() => {
+  if (!previewAsset?.id) {
+    setPreviewUrl('');
+    setPreviewError('');
+    return;
+  }
+
+  let cancelled = false;
+  let objectUrl = null;
+
+  const loadPreview = async () => {
+    setPreviewLoading(true);
+    setPreviewError('');
+    setPreviewUrl('');
+
+    try {
+      const response = await axiosClient.get(
+        `/admin/media/assets/${previewAsset.id}/content`,
+        { responseType: 'blob' }
+      );
+
+      const blob = response.data instanceof Blob
+        ? response.data
+        : new Blob([response.data], {
+            type: previewAsset.mime_type || 'application/octet-stream',
+          });
+
+      objectUrl = URL.createObjectURL(blob);
+
+      if (!cancelled) {
+        setPreviewUrl(objectUrl);
+      } else {
+        URL.revokeObjectURL(objectUrl);
+      }
+    } catch (err) {
+      if (!cancelled) {
+        setPreviewError(
+          getErrorMessage(err, 'Unable to load media preview.')
+        );
+      }
+    } finally {
+      if (!cancelled) {
+        setPreviewLoading(false);
+      }
+    }
+  };
+
+  loadPreview();
+
+  return () => {
+    cancelled = true;
+
+    if (objectUrl) {
+      URL.revokeObjectURL(objectUrl);
+    }
+  };
+}, [previewAsset?.id]);
+
 
   // These totals are supplied by getMediaGalleries in the backend.
   // Display zero rather than misleading placeholder text when there are no files.
@@ -333,7 +542,7 @@ export default function MediaGalleryTab() {
         setAssets([]);
       }
 
-      setNotice('Gallery deleted. Its Cloudinary media files were retained.');
+      setNotice('Gallery deleted successfully.');
       setDeleteGalleryTarget(null);
       await loadGalleries(false);
     } catch (err) {
@@ -343,47 +552,52 @@ export default function MediaGalleryTab() {
     }
   };
 
-  const handleFileSelection = (event) => {
-    const files = Array.from(event.target.files || []);
-    event.target.value = '';
+ const handleFileSelection = (event) => {
+  const files = Array.from(event.target.files || []);
+  event.target.value = '';
 
-    if (!files.length) return;
+  if (!files.length) return;
 
-    setError('');
-    setNotice('');
-    const validFiles = [];
-    const rejected = [];
+  setError('');
+  setNotice('');
 
-    files.forEach((file) => {
-      const allowed =
-        file.type.startsWith('image/') ||
-        file.type.startsWith('video/');
+  const validFiles = [];
+  const rejected = [];
 
-      if (!allowed) {
-        rejected.push(`${file.name}: unsupported file type`);
-      } else if (file.size > MAX_FILE_SIZE) {
-        rejected.push(`${file.name}: exceeds 20 MB`);
-      } else {
-        validFiles.push(file);
-      }
-    });
+  files.forEach((file) => {
+    const allowedTypes = [
+      'image/jpeg',
+      'image/png',
+      'image/webp',
+      'image/gif',
+      'video/mp4',
+      'video/webm',
+      'video/quicktime',
+    ];
 
-    const combined = [...selectedFiles, ...validFiles];
-
-    if (combined.length > MAX_FILES) {
-      setError(`You can upload a maximum of ${MAX_FILES} files at a time.`);
-      setSelectedFiles(combined.slice(0, MAX_FILES));
+    if (!allowedTypes.includes(file.type)) {
+      rejected.push(`${file.name}: unsupported file type`);
+    } else if (file.size > MAX_FILE_SIZE) {
+      rejected.push(`${file.name}: maximum file size is 4 MB`);
     } else {
-      setSelectedFiles(combined);
-      setError(
-        rejected.length
-          ? rejected.join('. ')
-          : validFiles.length
-            ? ''
-            : 'No supported files were selected.'
-      );
+      validFiles.push(file);
     }
-  };
+  });
+
+  if (validFiles.length > 0) {
+    setSelectedFiles(validFiles.slice(0, MAX_FILES));
+  } else {
+    setSelectedFiles([]);
+  }
+
+  if (rejected.length > 0) {
+    setError(rejected.join('. '));
+  } else if (validFiles.length === 0) {
+    setError('Please select a supported image or video.');
+  } else if (files.length > MAX_FILES) {
+    setError('Please upload one file at a time.');
+  }
+};
 
   const removeSelectedFile = (index) => {
     setSelectedFiles((previous) =>
@@ -521,7 +735,7 @@ export default function MediaGalleryTab() {
     }
 
     try {
-      await navigator.clipboard.writeText(url);
+      await navigator.clipboard.writeText(getMediaUrl(url));
       setNotice('Media URL copied to clipboard.');
     } catch {
       setError('Unable to copy URL. Please copy it manually.');
@@ -531,7 +745,7 @@ export default function MediaGalleryTab() {
   const handleCopyAllUrls = async () => {
     const urls = assets
       .filter((asset) => asset.public_url)
-      .map((asset) => asset.public_url)
+      .map((asset) => getMediaUrl(asset.public_url))
       .join('\n');
 
     if (!urls) {
@@ -542,63 +756,39 @@ export default function MediaGalleryTab() {
     await handleCopyUrl(urls);
   };
 
-  const renderMediaPreview = (asset, compact = false) => {
-    if (asset.media_type === 'VIDEO') {
-      return (
-        <Box
-          sx={{
-            height: compact ? 90 : 220,
-            bgcolor: '#111827',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            position: 'relative',
-            overflow: 'hidden',
-          }}
-        >
-          {asset.thumbnail_url ? (
-            <Box
-              component="img"
-              src={asset.thumbnail_url}
-              alt={asset.title}
-              sx={{
-                width: '100%',
-                height: '100%',
-                objectFit: 'cover',
-                opacity: 0.8,
-              }}
-            />
-          ) : (
-            <MovieOutlinedIcon
-              sx={{ fontSize: 52, color: 'white' }}
-            />
-          )}
-
-          <MovieOutlinedIcon
-            sx={{
-              position: 'absolute',
-              color: 'white',
-              fontSize: compact ? 25 : 38,
-              filter: 'drop-shadow(0 2px 4px rgba(0,0,0,.7))',
-            }}
-          />
-        </Box>
-      );
-    }
-
-    return (
-      <CardMedia
-        component="img"
-        image={asset.thumbnail_url || asset.public_url}
-        alt={asset.title}
+  const renderMediaPreview = (asset, compact = false) => (
+    <Box sx={{ position: 'relative', overflow: 'hidden', bgcolor: '#f1f5f9' }}>
+      <MediaAssetThumbnail asset={asset} compact={compact} />
+      <Chip
+        size="small"
+        icon={asset.media_type === 'VIDEO' ? <MovieOutlinedIcon /> : <ImageOutlinedIcon />}
+        label={asset.media_type === 'VIDEO' ? 'VIDEO' : 'IMAGE'}
         sx={{
-          height: compact ? 90 : 220,
-          objectFit: 'cover',
-          bgcolor: 'action.hover',
+          position: 'absolute',
+          top: 10,
+          left: 10,
+          bgcolor: 'rgba(255,255,255,.94)',
+          fontWeight: 800,
+          fontSize: 10,
         }}
       />
-    );
-  };
+      {asset.media_type === 'VIDEO' && (
+        <Box
+          sx={{
+            position: 'absolute',
+            inset: 0,
+            display: 'grid',
+            placeItems: 'center',
+            pointerEvents: 'none',
+            color: '#fff',
+            textShadow: '0 2px 8px rgba(0,0,0,.65)',
+          }}
+        >
+          <MovieOutlinedIcon sx={{ fontSize: compact ? 28 : 42 }} />
+        </Box>
+      )}
+    </Box>
+  );
 
   if (loading) {
     return (
@@ -612,63 +802,103 @@ export default function MediaGalleryTab() {
     <Box
       sx={{
         width: '100%',
-        maxWidth: 1480,
+        maxWidth: 1540,
+        minWidth: 0,
+        boxSizing: 'border-box',
         mx: 'auto',
-        px: { xs: 1, sm: 2, md: 2.5 },
+        px: { xs: 1.25, sm: 2.5, md: 3.5, xl: 4 },
         py: { xs: 1.5, md: 2.5 },
-        '& .MuiCard-root': { borderColor: 'rgba(148,163,184,.24)' },
-        '& .MuiButton-root': { textTransform: 'none', fontWeight: 700, borderRadius: 2.5 },
+        background: '#f0f2f5',
+        minHeight: '100%',
+        '& .MuiCard-root': { borderColor: '#e4e6eb' },
+        '& .MuiButton-root': { textTransform: 'none', fontWeight: 700, borderRadius: 2.25 },
+        '& .MuiTypography-root': { overflowWrap: 'anywhere' },
       }}
     >
-      {/* Header */}
-      <Stack
-        direction={{ xs: 'column', sm: 'row' }}
-        alignItems={{ xs: 'stretch', sm: 'center' }}
-        justifyContent="space-between"
-        spacing={2}
-        mb={3}
+      {/* Page heading */}
+      <Card
+        elevation={0}
+        sx={{
+          mb: 2.25,
+          borderRadius: 3,
+          border: '1px solid #e4e6eb',
+          boxShadow: '0 1px 2px rgba(0,0,0,.04)',
+        }}
       >
-        <Box>
-          <Typography
-            variant="h4"
-            fontWeight={800}
-            letterSpacing="-0.035em"
-            sx={{ fontSize: { xs: '1.55rem', sm: '2rem' }, color: '#172554' }}
+        <CardContent sx={{ p: { xs: 2, sm: 2.5 }, '&:last-child': { pb: { xs: 2, sm: 2.5 } } }}>
+          <Stack
+            direction={{ xs: 'column', sm: 'row' }}
+            alignItems={{ xs: 'stretch', sm: 'center' }}
+            justifyContent="space-between"
+            spacing={2}
           >
-            Media Library
-          </Typography>
-          <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
-            Organise, preview and manage the images and videos used across UrbanService.
-          </Typography>
-        </Box>
+            <Stack direction="row" spacing={1.5} alignItems="center">
+              <Avatar
+                variant="rounded"
+                sx={{
+                  width: 52,
+                  height: 52,
+                  bgcolor: '#e7f3ff',
+                  color: '#0866ff',
+                  borderRadius: 2.5,
+                }}
+              >
+                <CollectionsOutlinedIcon sx={{ fontSize: 27 }} />
+              </Avatar>
+              <Box>
+                <Typography
+                  variant="h5"
+                  fontWeight={800}
+                  letterSpacing="-0.035em"
+                  sx={{ color: '#1c1e21', fontSize: { xs: '1.35rem', sm: '1.65rem' } }}
+                >
+                  Media Library
+                </Typography>
+                <Typography variant="body2" sx={{ color: '#65676b', mt: 0.25 }}>
+                  Manage photos, videos and galleries for UrbanService.
+                </Typography>
+              </Box>
+            </Stack>
 
-        <Stack direction="row" spacing={1}>
-          <Button
-            variant="outlined"
-            startIcon={<RefreshIcon />}
-            onClick={() => {
-              loadGalleries();
-              if (selectedGallery) loadAssets(selectedGallery.id);
-            }}
-          >
-            Refresh
-          </Button>
-
-          <Button
-            variant="contained"
-            startIcon={<AddIcon />}
-            onClick={openCreateGallery}
-          >
-            Create Gallery
-          </Button>
-        </Stack>
-      </Stack>
+            <Stack direction="row" spacing={1}>
+              <Button
+                variant="outlined"
+                startIcon={<RefreshIcon />}
+                onClick={() => {
+                  loadGalleries();
+                  if (selectedGallery) loadAssets(selectedGallery.id);
+                }}
+                sx={{
+                  color: '#344054',
+                  borderColor: '#dadde1',
+                  bgcolor: '#fff',
+                  '&:hover': { bgcolor: '#f7f8fa', borderColor: '#c9ccd1' },
+                }}
+              >
+                Refresh
+              </Button>
+              <Button
+                variant="contained"
+                startIcon={<AddIcon />}
+                onClick={openCreateGallery}
+                sx={{
+                  bgcolor: '#0866ff',
+                  '&:hover': { bgcolor: '#075ce5' },
+                  boxShadow: 'none',
+                }}
+              >
+                Create Gallery
+              </Button>
+            </Stack>
+          </Stack>
+        </CardContent>
+      </Card>
 
       {/* Alerts */}
       {error && (
         <Alert
           severity="error"
-          sx={{ mb: 2 }}
+          sx={{ mb: 2, borderRadius: 2.5 }}
           onClose={() => setError('')}
         >
           {error}
@@ -678,7 +908,7 @@ export default function MediaGalleryTab() {
       {notice && (
         <Alert
           severity="success"
-          sx={{ mb: 2 }}
+          sx={{ mb: 2, borderRadius: 2.5 }}
           onClose={() => setNotice('')}
         >
           {notice}
@@ -693,8 +923,8 @@ export default function MediaGalleryTab() {
             xs: 'repeat(2, minmax(0, 1fr))',
             md: 'repeat(4, minmax(0, 1fr))',
           },
-          gap: 2,
-          mb: 3,
+          gap: { xs: 1, sm: 1.5 },
+          mb: 2.5,
         }}
       >
         {[
@@ -726,16 +956,24 @@ export default function MediaGalleryTab() {
           <Card
             key={item.label}
             variant="outlined"
-            sx={{ borderRadius: 3, height: '100%', boxShadow: '0 3px 14px rgba(15,23,42,.035)', transition: 'box-shadow .2s ease, transform .2s ease', '&:hover': { boxShadow: '0 8px 24px rgba(15,23,42,.07)', transform: 'translateY(-2px)' } }}
+            sx={{
+              borderRadius: 2.75,
+              height: '100%',
+              bgcolor: '#fff',
+              boxShadow: '0 1px 2px rgba(0,0,0,.04)',
+              transition: 'box-shadow .18s ease, border-color .18s ease',
+              '&:hover': { boxShadow: '0 4px 14px rgba(0,0,0,.08)', borderColor: '#c9ccd1' },
+            }}
           >
-            <CardContent>
-              <Stack direction="row" spacing={1.5} alignItems="center">
+            <CardContent sx={{ p: { xs: 1.75, md: 2.5 }, '&:last-child': { pb: { xs: 1.75, md: 2.5 } } }}>
+              <Stack direction="row" spacing={1.75} alignItems="center">
                 <Avatar
                   sx={{
                     bgcolor: `${item.color}15`,
                     color: item.color,
-                    width: 42,
-                    height: 42,
+                    width: 40,
+                    height: 40,
+                    borderRadius: 2.25,
                   }}
                 >
                   {item.icon}
@@ -762,9 +1000,28 @@ export default function MediaGalleryTab() {
       </Box>
 
       {/* Gallery list */}
-      <Typography variant="subtitle1" fontWeight={800} mb={1.5}>
-        Your Galleries
-      </Typography>
+      <Stack
+        direction={{ xs: 'column', sm: 'row' }}
+        alignItems={{ xs: 'flex-start', sm: 'center' }}
+        justifyContent="space-between"
+        spacing={0.5}
+        mb={1.75}
+      >
+        <Box>
+          <Typography variant="h6" fontWeight={800} letterSpacing="-0.02em" color="#1c1e21">
+            Your Galleries
+          </Typography>
+          <Typography variant="body2" sx={{ color: '#65676b' }}>
+            Select an album to view and manage its photos and videos.
+          </Typography>
+        </Box>
+        <Chip
+          icon={<CollectionsOutlinedIcon />}
+          label={`${galleries.length} ${galleries.length === 1 ? 'gallery' : 'galleries'}`}
+          variant="outlined"
+          sx={{ bgcolor: '#fff', color: '#65676b', borderColor: '#dadde1', fontWeight: 700 }}
+        />
+      </Stack>
 
       {galleries.length === 0 ? (
         <Card
@@ -804,7 +1061,8 @@ export default function MediaGalleryTab() {
             gridTemplateColumns: {
               xs: '1fr',
               sm: 'repeat(2, minmax(0, 1fr))',
-              lg: 'repeat(3, minmax(0, 1fr))',
+              md: 'repeat(3, minmax(0, 1fr))',
+              xl: 'repeat(4, minmax(0, 1fr))',
             },
             gap: 2,
             mb: 4,
@@ -820,17 +1078,16 @@ export default function MediaGalleryTab() {
                 variant="outlined"
                 onClick={() => handleSelectGallery(gallery)}
                 sx={{
-                  borderRadius: 3,
-                  boxShadow: selected ? '0 8px 24px rgba(37,99,235,.10)' : '0 2px 10px rgba(15,23,42,.025)',
+                  borderRadius: 2.75,
+                  boxShadow: selected ? '0 0 0 2px rgba(8,102,255,.10)' : '0 1px 2px rgba(0,0,0,.04)',
                   cursor: 'pointer',
                   transition: 'all .2s ease',
-                  borderColor: selected ? 'primary.main' : 'divider',
-                  borderWidth: selected ? 2 : 1,
-                  bgcolor: selected ? 'action.selected' : 'background.paper',
+                  borderColor: selected ? '#0866ff' : '#e4e6eb',
+                  borderWidth: selected ? 1.5 : 1,
+                  bgcolor: selected ? '#f0f7ff' : '#fff',
                   '&:hover': {
-                    borderColor: 'primary.main',
-                    transform: 'translateY(-2px)',
-                    boxShadow: 2,
+                    borderColor: '#0866ff',
+                    boxShadow: '0 4px 14px rgba(0,0,0,.08)',
                   },
                 }}
               >
@@ -845,8 +1102,9 @@ export default function MediaGalleryTab() {
                       <Avatar
                         variant="rounded"
                         sx={{
-                          bgcolor: 'primary.50',
-                          color: 'primary.main',
+                          bgcolor: '#e7f3ff',
+                          color: '#0866ff',
+                          borderRadius: 2,
                         }}
                       >
                         <CollectionsOutlinedIcon />
@@ -954,9 +1212,22 @@ export default function MediaGalleryTab() {
       {selectedGallery && (
         <Card
           variant="outlined"
-          sx={{ borderRadius: 3, overflow: 'hidden', boxShadow: '0 8px 28px rgba(15,23,42,.045)' }}
+          sx={{
+            borderRadius: 3,
+            overflow: 'hidden',
+            bgcolor: '#fff',
+            boxShadow: '0 1px 2px rgba(0,0,0,.05)',
+            border: '1px solid #e4e6eb',
+          }}
         >
-          <CardContent>
+          <CardContent
+            sx={{
+              p: { xs: 1.75, sm: 2.5, md: 3 },
+              '&:last-child': {
+                pb: { xs: 1.75, sm: 2.5, md: 3 },
+              },
+            }}
+          >
             <Stack
               direction={{ xs: 'column', sm: 'row' }}
               justifyContent="space-between"
@@ -965,11 +1236,11 @@ export default function MediaGalleryTab() {
               mb={2}
             >
               <Box>
-                <Typography variant="h6" fontWeight={800}>
+                <Typography variant="h6" fontWeight={800} sx={{ color: '#1c1e21' }}>
                   {selectedGallery.gallery_name}
                 </Typography>
-                <Typography variant="body2" color="text.secondary">
-                  Manage the files in this gallery.
+                <Typography variant="body2" sx={{ color: '#65676b' }}>
+                  Photos and videos in this album.
                 </Typography>
               </Box>
 
@@ -1000,7 +1271,6 @@ export default function MediaGalleryTab() {
               ref={fileInputRef}
               type="file"
               hidden
-              multiple
               accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/quicktime"
               onChange={handleFileSelection}
             />
@@ -1025,10 +1295,11 @@ export default function MediaGalleryTab() {
                 transition: 'all .2s ease',
                 textAlign: 'center',
                 cursor: 'pointer',
-                bgcolor: 'rgba(37,99,235,.035)',
+                bgcolor: '#f7faff',
+                borderColor: '#c9d9f2',
                 '&:hover': {
-                  borderColor: 'primary.main',
-                  bgcolor: 'rgba(37,99,235,.07)',
+                  borderColor: '#0866ff',
+                  bgcolor: '#eef5ff',
                 },
               }}
             >
@@ -1039,7 +1310,7 @@ export default function MediaGalleryTab() {
                 Select images or videos
               </Typography>
               <Typography variant="caption" color="text.secondary">
-                Maximum 20 files per batch, 20 MB per file.
+                One file per upload, maximum 4 MB.
                 JPG, PNG, WEBP, GIF, MP4, WEBM and MOV.
               </Typography>
             </Box>
@@ -1202,10 +1473,11 @@ export default function MediaGalleryTab() {
                     display: 'grid',
                     gridTemplateColumns: {
                       xs: 'repeat(2, minmax(0, 1fr))',
-                      sm: 'repeat(3, minmax(0, 1fr))',
-                      md: 'repeat(4, minmax(0, 1fr))',
+                      sm: 'repeat(2, minmax(0, 1fr))',
+                      md: 'repeat(3, minmax(0, 1fr))',
+                      lg: 'repeat(4, minmax(0, 1fr))',
                     },
-                    gap: 2,
+                    gap: { xs: 1.5, sm: 2 },
                   }}
                 >
                   {paginatedAssets.map((asset) => (
@@ -1213,11 +1485,16 @@ export default function MediaGalleryTab() {
                       key={asset.id}
                       variant="outlined"
                       sx={{
-                        borderRadius: 3,
+                        borderRadius: 2.5,
                         overflow: 'hidden',
-                        boxShadow: '0 2px 10px rgba(15,23,42,.035)',
-                        transition: 'transform .2s ease, box-shadow .2s ease',
-                        '&:hover': { transform: 'translateY(-3px)', boxShadow: '0 10px 24px rgba(15,23,42,.10)' },
+                        borderColor: '#e4e6eb',
+                        bgcolor: '#fff',
+                        boxShadow: '0 1px 2px rgba(0,0,0,.04)',
+                        transition: 'box-shadow .18s ease, border-color .18s ease',
+                        '&:hover': {
+                          boxShadow: '0 5px 18px rgba(0,0,0,.10)',
+                          borderColor: '#c9ccd1',
+                        },
                         minWidth: 0,
                       }}
                     >
@@ -1260,7 +1537,12 @@ export default function MediaGalleryTab() {
                         </IconButton>
                       </Box>
 
-                      <CardContent sx={{ p: 1.5, '&:last-child': { pb: 1.5 } }}>
+                      <CardContent
+                        sx={{
+                          p: { xs: 1, sm: 1.5 },
+                          '&:last-child': { pb: { xs: 1, sm: 1.5 } },
+                        }}
+                      >
                         <Typography
                           variant="body2"
                           fontWeight={700}
@@ -1297,6 +1579,8 @@ export default function MediaGalleryTab() {
                         <Stack
                           direction="row"
                           justifyContent="space-between"
+                          alignItems="center"
+                          sx={{ '& .MuiIconButton-root': { p: { xs: 0.5, sm: 1 } } }}
                         >
                           <Tooltip title="Preview">
                             <IconButton
@@ -1514,6 +1798,15 @@ export default function MediaGalleryTab() {
         onClose={() => setPreviewAsset(null)}
         fullWidth
         maxWidth="md"
+        fullScreen={false}
+        PaperProps={{
+          sx: {
+            m: { xs: 1, sm: 2 },
+            width: { xs: 'calc(100% - 16px)', sm: '100%' },
+            maxHeight: { xs: 'calc(100% - 16px)', sm: 'calc(100% - 64px)' },
+            borderRadius: { xs: 2.5, sm: 3 },
+          },
+        }}
       >
         {previewAsset && (
           <>
@@ -1533,69 +1826,84 @@ export default function MediaGalleryTab() {
             </DialogTitle>
 
             <DialogContent dividers>
-              {previewAsset.media_type === 'VIDEO' ? (
-                <Box
-                  component="video"
-                  src={previewAsset.public_url}
-                  controls
-                  playsInline
-                  sx={{
-                    width: '100%',
-                    maxHeight: 520,
-                    bgcolor: '#111',
-                    borderRadius: 2,
-                  }}
-                />
-              ) : (
-                <Box
-                  component="img"
-                  src={previewAsset.public_url}
-                  alt={previewAsset.title}
-                  sx={{
-                    display: 'block',
-                    width: '100%',
-                    maxHeight: 520,
-                    objectFit: 'contain',
-                    borderRadius: 2,
-                  }}
-                />
-              )}
+  {previewLoading ? (
+    <Box
+      display="flex"
+      justifyContent="center"
+      alignItems="center"
+      minHeight={250}
+    >
+      <CircularProgress />
+    </Box>
+  ) : previewError ? (
+    <Alert severity="error">{previewError}</Alert>
+  ) : previewUrl ? (
+    previewAsset.media_type === 'VIDEO' ? (
+      <Box
+        component="video"
+        src={previewUrl}
+        controls
+        playsInline
+        sx={{
+          display: 'block',
+          width: '100%',
+          maxHeight: 520,
+          bgcolor: '#111',
+          borderRadius: 2,
+        }}
+      />
+    ) : (
+      <Box
+        component="img"
+        src={previewUrl}
+        alt={previewAsset.title}
+        sx={{
+          display: 'block',
+          width: '100%',
+          maxHeight: 520,
+          objectFit: 'contain',
+          borderRadius: 2,
+        }}
+      />
+    )
+  ) : null}
 
-              {previewAsset.description && (
-                <Typography variant="body2" color="text.secondary" mt={2}>
-                  {previewAsset.description}
-                </Typography>
-              )}
+  {previewAsset.description && (
+    <Typography variant="body2" color="text.secondary" mt={2}>
+      {previewAsset.description}
+    </Typography>
+  )}
 
-              <Typography
-                variant="caption"
-                color="text.secondary"
-                display="block"
-                mt={2}
-              >
-                Public URL
-              </Typography>
+  <Typography
+    variant="caption"
+    color="text.secondary"
+    display="block"
+    mt={2}
+  >
+    Public URL
+  </Typography>
 
-              <Stack
-                direction={{ xs: 'column', sm: 'row' }}
-                spacing={1}
-                mt={0.5}
-              >
-                <TextField
-                  size="small"
-                  value={previewAsset.public_url || ''}
-                  fullWidth
-                  slotProps={{ input: { readOnly: true } }}
-                />
-                <Button
-                  variant="outlined"
-                  startIcon={<ContentCopyOutlinedIcon />}
-                  onClick={() => handleCopyUrl(previewAsset.public_url)}
-                >
-                  Copy URL
-                </Button>
-              </Stack>
-            </DialogContent>
+  <Stack
+    direction={{ xs: 'column', sm: 'row' }}
+    spacing={1}
+    mt={0.5}
+  >
+    <TextField
+      size="small"
+      value={previewAsset.public_url || ''}
+      fullWidth
+      slotProps={{ input: { readOnly: true } }}
+    />
+
+    <Button
+      variant="outlined"
+      startIcon={<ContentCopyOutlinedIcon />}
+      onClick={() => handleCopyUrl(previewAsset.public_url)}
+    >
+      Copy URL
+    </Button>
+  </Stack>
+</DialogContent>
 
             <DialogActions>
               <Button onClick={() => setPreviewAsset(null)}>
@@ -1621,8 +1929,7 @@ export default function MediaGalleryTab() {
           </Typography>
 
           <Alert severity="warning" sx={{ mt: 2 }}>
-            Gallery associations will be removed. The original Cloudinary
-            files will remain stored.
+            Gallery associations will be removed. Stored media files are retained unless separately deleted.
           </Alert>
         </DialogContent>
 
@@ -1659,7 +1966,7 @@ export default function MediaGalleryTab() {
             <strong>{deleteAssetTarget?.title}</strong>?
           </Typography>
           <Alert severity="warning" sx={{ mt: 2 }}>
-            This action also deletes the original file from Cloudinary.
+            This action permanently deletes the stored media file.
             The backend will prevent deletion if the asset is still
             associated with any gallery.
           </Alert>

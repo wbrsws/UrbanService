@@ -44,6 +44,7 @@ import {
   uploadGalleryMedia,
   updateMediaAsset,
   deleteMediaAsset,
+  getAdminMediaContent,
 } from '../controllers/mediaGalleryController.js';
 
 import { uploadMedia } from '../middleware/mediaUpload.js';
@@ -162,5 +163,12 @@ router.delete(
   requireSuperAdmin,
   deleteMediaAsset
 );
-console.log('[ADMIN ROUTES] Media Gallery routes registered');
+
+// Admin-only media content delivery
+router.get(
+  '/media/assets/:mediaId/content',
+  requireSuperAdmin,
+  getAdminMediaContent
+);
+
 export default router;
