@@ -321,7 +321,7 @@ useEffect(() => {
                 UrbaneX
               </Typography>
 
-              <Typography fontSize={11} sx={{ opacity: 0.85 }}>
+              <Typography fontSize={9} sx={{ opacity: 0.85 }}>
                 Your trusted home service partner
               </Typography>
             </Box>
