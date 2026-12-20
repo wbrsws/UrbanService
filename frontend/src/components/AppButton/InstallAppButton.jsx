@@ -445,7 +445,7 @@ useEffect(() => {
               width: 76,
               height: 76,
               borderRadius: 3,
-              bgcolor: '#A5D63F',
+              bgcolor: '#0f0f0f',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
@@ -461,11 +461,11 @@ useEffect(() => {
               sx={{
                 fontSize: 39,
                 fontWeight: 1000,
-                color: '#087A45',
+                color: '#fdfdfd',
                 letterSpacing: -3,
               }}
             >
-              U
+              Ux
             </Typography>
           </Box>
 
