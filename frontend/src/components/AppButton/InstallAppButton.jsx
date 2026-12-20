@@ -23,6 +23,30 @@ export default function InstallAppButton() {
   const [installed, setInstalled] = useState(false);
   const [showNotification, setShowNotification] = useState(false);
   const [isIOS, setIsIOS] = useState(false);
+  const [localTime, setLocalTime] = useState(() =>
+  new Date().toLocaleTimeString([], {
+    hour: 'numeric',
+    minute: '2-digit',
+  })
+);
+
+
+useEffect(() => {
+  const updateTime = () => {
+    setLocalTime(
+      new Date().toLocaleTimeString([], {
+        hour: 'numeric',
+        minute: '2-digit',
+      })
+    );
+  };
+
+  updateTime();
+
+  const timer = setInterval(updateTime, 10000);
+
+  return () => clearInterval(timer);
+}, []);
 
   useEffect(() => {
     const checkInstalled = () => {
@@ -285,7 +309,7 @@ export default function InstallAppButton() {
               }}
             >
               <Typography fontSize={12} fontWeight={700}>
-                9:41
+                {localTime}
               </Typography>
 
               <Typography
