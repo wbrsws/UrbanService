@@ -53,6 +53,95 @@ const formatMoney = (value) => {
   )}`;
 };
 
+
+const readBookingConfiguration = (value) => {
+  if (!value) return {};
+  if (typeof value === 'object') return value;
+  if (typeof value === 'string') {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return {};
+    }
+  }
+  return {};
+};
+
+const getConfigItems = (config, keys) => {
+  for (const key of keys) {
+    if (Array.isArray(config?.[key])) return config[key];
+  }
+  return [];
+};
+
+const getItemName = (item, fallback) =>
+  item?.optionName ||
+  item?.option_name ||
+  item?.addonName ||
+  item?.addon_name ||
+  item?.name ||
+  item?.title ||
+  item?.label ||
+  fallback;
+
+const getItemDescription = (item) =>
+  item?.description ||
+  item?.optionDescription ||
+  item?.option_description ||
+  item?.addonDescription ||
+  item?.addon_description ||
+  item?.details ||
+  '';
+
+const getItemPrice = (item) =>
+  item?.priceValue ?? item?.price_value ?? item?.price ?? item?.amount;
+
+const getJobConfiguration = (job) => {
+  const config = readBookingConfiguration(
+    job?.booking_configuration ?? job?.bookingConfiguration
+  );
+
+  let selectedOptions = getConfigItems(config, [
+    'selectedOptions',
+    'selected_options',
+    'options',
+  ]);
+
+  if (!selectedOptions.length) {
+    const groups =
+      config?.optionGroupSelections ||
+      config?.option_group_selections ||
+      config?.optionGroups ||
+      [];
+    selectedOptions = Array.isArray(groups)
+      ? groups.flatMap((group) =>
+          group?.options ||
+          group?.selectedOptions ||
+          group?.selected_options ||
+          []
+        )
+      : [];
+  }
+
+  const selectedAddons = getConfigItems(config, [
+    'selectedAddons',
+    'selected_addons',
+    'addons',
+    'addOns',
+  ]);
+
+  const instructions =
+    config?.serviceInstructions ||
+    config?.service_instructions ||
+    config?.specialInstructions ||
+    config?.special_instructions ||
+    config?.customerInstructions ||
+    config?.customer_instructions ||
+    '';
+
+  return { config, selectedOptions, selectedAddons, instructions };
+};
+
 const getStatusDetails = (status) => {
   const statuses = {
     ASSIGNED: {
@@ -202,6 +291,21 @@ export default function PartnerJobCard({
   onSelectJob,
 }) {
   const qty = Number(job.quantity) || 1;
+
+  //console.log('[PARTNER BOOKING CONFIG]', { bookingId: job.id, configuration: job.booking_configuration,});
+  const {
+    config: bookingConfig,
+    selectedOptions,
+    selectedAddons,
+    instructions: serviceInstructions,
+  } = getJobConfiguration(job);
+
+  const hasWorkDetails =
+    selectedOptions.length > 0 ||
+    selectedAddons.length > 0 ||
+    Boolean(serviceInstructions) ||
+    Boolean(bookingConfig?.workDescription || bookingConfig?.work_description);
+
 
   const isCompleted = job.status === 'COMPLETED';
   const isCancelled = job.status === 'CANCELLED';
@@ -459,6 +563,207 @@ export default function PartnerJobCard({
         </Box>
 
         <Divider sx={{ borderColor: COLORS.border }} />
+
+        {/* SELECTED WORK / SERVICE CONFIGURATION */}
+        {hasWorkDetails && (
+          <>
+            <Divider sx={{ borderColor: COLORS.border }} />
+            <Box sx={{ px: { xs: 1.3, sm: 2.3 }, py: 1.6 }}>
+              <SectionHeading>Work details and selected services</SectionHeading>
+
+              <Stack spacing={1.2}>
+                {bookingConfig?.workDescription ||
+                bookingConfig?.work_description ? (
+                  <Box
+                    sx={{
+                      p: 1.2,
+                      borderRadius: 2.2,
+                      bgcolor: COLORS.blueSoft,
+                      border: `1px solid ${COLORS.border}`,
+                    }}
+                  >
+                    <Typography sx={{ fontSize: 10, color: COLORS.muted, fontWeight: 800, mb: 0.4 }}>
+                      SERVICE SCOPE
+                    </Typography>
+                    <Typography sx={{ fontSize: 12, color: COLORS.navy, lineHeight: 1.55 }}>
+                      {bookingConfig.workDescription || bookingConfig.work_description}
+                    </Typography>
+                  </Box>
+                ) : null}
+
+                {selectedOptions.length > 0 && (
+                  <Box>
+                    <Typography sx={{ fontSize: 10, color: COLORS.blue, fontWeight: 850, mb: 0.7 }}>
+                      SELECTED PACKAGE / OPTIONS
+                    </Typography>
+                    <Stack spacing={0.8}>
+                      {selectedOptions.map((item, index) => (
+                        <Box
+                          key={item?.optionId || item?.option_id || item?.id || index}
+                          sx={{
+                            p: 1.1,
+                            borderRadius: 2,
+                            border: `1px solid ${COLORS.border}`,
+                            bgcolor: '#FFFFFF',
+                          }}
+                        >
+                          <Typography sx={{ fontSize: 12, color: COLORS.navy, fontWeight: 800 }}>
+                            {getItemName(item, `Selected option ${index + 1}`)}
+                          </Typography>
+                          {getItemDescription(item) && (
+                            <Typography sx={{ mt: 0.35, fontSize: 11, color: COLORS.muted, lineHeight: 1.5 }}>
+                              {getItemDescription(item)}
+                            </Typography>
+                          )}
+                        </Box>
+                      ))}
+                    </Stack>
+                  </Box>
+                )}
+
+                {selectedAddons.length > 0 && (
+                  <Box>
+                    <Typography sx={{ fontSize: 10, color: COLORS.blue, fontWeight: 850, mb: 0.7 }}>
+                      ADDITIONAL WORK / ADD-ONS
+                    </Typography>
+                    <Stack spacing={0.8}>
+                      {selectedAddons.map((item, index) => (
+                        <Box
+                          key={item?.addonId || item?.addon_id || item?.id || index}
+                          sx={{
+                            p: 1.1,
+                            borderRadius: 2,
+                            border: `1px solid ${COLORS.border}`,
+                            bgcolor: '#FFFFFF',
+                          }}
+                        >
+                          <Typography sx={{ fontSize: 12, color: COLORS.navy, fontWeight: 800 }}>
+                            {getItemName(item, `Additional service ${index + 1}`)}
+                          </Typography>
+                          {getItemDescription(item) && (
+                            <Typography sx={{ mt: 0.35, fontSize: 11, color: COLORS.muted, lineHeight: 1.5 }}>
+                              {getItemDescription(item)}
+                            </Typography>
+                          )}
+                        </Box>
+                      ))}
+                    </Stack>
+                  </Box>
+                )}
+
+                {serviceInstructions && (
+                  <Box
+                    sx={{
+                      p: 1.2,
+                      borderRadius: 2.2,
+                      bgcolor: COLORS.amberSoft,
+                      border: '1px solid #FED7AA',
+                    }}
+                  >
+                    <Typography sx={{ fontSize: 10, color: COLORS.amber, fontWeight: 850, mb: 0.4 }}>
+                      CUSTOMER / SERVICE INSTRUCTIONS
+                    </Typography>
+                    <Typography sx={{ fontSize: 11.5, color: COLORS.navy, lineHeight: 1.55, whiteSpace: 'pre-wrap' }}>
+                      {serviceInstructions}
+                    </Typography>
+                  </Box>
+                )}
+
+                <Typography sx={{ fontSize: 10, color: COLORS.muted }}>
+                  Please review the selected package and additional work before starting the service.
+                </Typography>
+              </Stack>
+            </Box>
+          </>
+        )}
+
+        {/* SERVICE CONFIGURATION */}
+{job.booking_configuration && (
+  <>
+    <Divider sx={{ borderColor: COLORS.border }} />
+
+    <Box sx={{ px: { xs: 1.3, sm: 2.3 }, py: 1.5 }}>
+      <SectionHeading>Service configuration and work details</SectionHeading>
+
+      {(() => {
+        const config = job.booking_configuration;
+
+        const selectedOptions =
+          config.selectedOptions || config.options || [];
+
+        const selectedAddons =
+          config.selectedAddons || config.addons || [];
+
+        return (
+          <Stack spacing={1.2}>
+            {selectedOptions.length > 0 && (
+              <Box>
+                <Typography fontWeight={800} fontSize={11} mb={0.6}>
+                  Selected package / options
+                </Typography>
+
+                {selectedOptions.map((item, index) => (
+                  <Box key={item.optionId || item.option_id || index} sx={{ mb: 0.8 }}>
+                    <Typography fontSize={12} fontWeight={800}>
+                      {item.optionName || item.option_name || item.name || 'Selected option'}
+                    </Typography>
+
+                    {(item.description || item.optionDescription) && (
+                      <Typography fontSize={11} color="text.secondary">
+                        {item.description || item.optionDescription}
+                      </Typography>
+                    )}
+                  </Box>
+                ))}
+              </Box>
+            )}
+
+            {selectedAddons.length > 0 && (
+              <Box>
+                <Typography fontWeight={800} fontSize={11} mb={0.6}>
+                  Additional work
+                </Typography>
+
+                {selectedAddons.map((item, index) => (
+                  <Box key={item.addonId || item.addon_id || index} sx={{ mb: 0.8 }}>
+                    <Typography fontSize={12} fontWeight={800}>
+                      {item.addonName || item.addon_name || item.name || 'Additional service'}
+                    </Typography>
+
+                    {(item.description || item.addonDescription) && (
+                      <Typography fontSize={11} color="text.secondary">
+                        {item.description || item.addonDescription}
+                      </Typography>
+                    )}
+                  </Box>
+                ))}
+              </Box>
+            )}
+
+            {config.instructions && (
+              <Box>
+                <Typography fontWeight={800} fontSize={11} mb={0.5}>
+                  Special instructions
+                </Typography>
+                <Typography fontSize={11} color="text.secondary">
+                  {config.instructions}
+                </Typography>
+              </Box>
+            )}
+
+            {selectedOptions.length === 0 &&
+              selectedAddons.length === 0 &&
+              !config.instructions && (
+                <Typography fontSize={11} color="text.secondary">
+                  No additional configuration details available.
+                </Typography>
+              )}
+          </Stack>
+        );
+      })()}
+    </Box>
+  </>
+)}
 
         {/* PAYMENT SUMMARY */}
         <Box sx={{ px: { xs: 1.3, sm: 2.3 }, py: 1.5 }}>

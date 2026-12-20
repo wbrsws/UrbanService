@@ -187,6 +187,7 @@ function generateCompletionOtp() {
  * Protected (CUSTOMER)
  * Body: { service_id, zone_id, lat, lng, address_line, scheduled_date, scheduled_slot, payment_method, quantity }
  */
+
 export async function createBooking(req, res, next) {
   const client = await getClient();
   let transactionStarted = false;
@@ -194,162 +195,539 @@ export async function createBooking(req, res, next) {
   try {
     const customerId = req.user.id;
     const serviceId = Number.parseInt(req.body.service_id, 10);
-    const requestedZoneId = req.body.zone_id ? Number.parseInt(req.body.zone_id, 10) : Number.NaN;
+    const requestedZoneId = req.body.zone_id
+      ? Number.parseInt(req.body.zone_id, 10)
+      : Number.NaN;
+
     const lat = Number.parseFloat(req.body.lat);
     const lng = Number.parseFloat(req.body.lng);
     const addressLine = String(req.body.address_line || '').trim();
     const scheduledDate = String(req.body.scheduled_date || '').trim();
     const scheduledSlot = String(req.body.scheduled_slot || '').trim();
     const paymentMethod = String(req.body.payment_method || 'COD').toUpperCase();
-    const rawQty = req.body.quantity === undefined ? 1 : Number.parseInt(req.body.quantity, 10);
+
+    const rawQty = req.body.quantity === undefined
+      ? 1
+      : Number.parseInt(req.body.quantity, 10);
+
+    const quantity = rawQty;
+    const configuration = req.body.booking_configuration || {};
+
+    const round2 = (value) =>
+      Math.round((Number(value) + Number.EPSILON) * 100) / 100;
+
+    const fail = async (status, error) => {
+      if (transactionStarted) {
+        await client.query('ROLLBACK');
+        transactionStarted = false;
+      }
+      return res.status(status).json({ error });
+    };
 
     if (
       Number.isNaN(serviceId) ||
-      Number.isNaN(lat) ||
-      Number.isNaN(lng) ||
-      lat < -90 ||
-      lat > 90 ||
-      lng < -180 ||
-      lng > 180 ||
+      !Number.isFinite(lat) ||
+      !Number.isFinite(lng) ||
+      lat < -90 || lat > 90 ||
+      lng < -180 || lng > 180 ||
       !addressLine ||
       !scheduledDate ||
       !scheduledSlot
     ) {
       return res.status(400).json({
-        error:
-          'service_id, valid lat/lng, address_line, scheduled_date, and scheduled_slot are required',
+        error: 'service_id, valid lat/lng, address_line, scheduled_date and scheduled_slot are required.',
       });
     }
 
-    if (Number.isNaN(rawQty) || rawQty < 1 || rawQty > 10) {
-      return res.status(400).json({ error: 'quantity must be an integer between 1 and 10' });
+    if (!Number.isInteger(quantity) || quantity < 1 || quantity > 10) {
+      return res.status(400).json({
+        error: 'quantity must be an integer between 1 and 10.',
+      });
     }
 
     if (!['COD', 'ONLINE'].includes(paymentMethod)) {
-      return res.status(400).json({ error: 'payment_method must be COD or ONLINE' });
+      return res.status(400).json({
+        error: 'payment_method must be COD or ONLINE.',
+      });
     }
 
-    if (req.body.zone_id !== undefined && Number.isNaN(requestedZoneId)) {
-      return res.status(400).json({ error: 'zone_id must be a valid integer.' });
+    if (
+      req.body.zone_id !== undefined &&
+      Number.isNaN(requestedZoneId)
+    ) {
+      return res.status(400).json({
+        error: 'zone_id must be a valid integer.',
+      });
     }
-
-    const quantity = rawQty;
 
     await client.query('BEGIN');
     transactionStarted = true;
 
-    // 1. Verify customer coordinates lie inside an active PostGIS service zone
+    // 1. Verify the customer location against an active service zone.
     const zoneRes = await client.query(
       `
-      SELECT id, zone_name, city
-      FROM service_zones
-      WHERE is_active = TRUE
-        AND ST_Contains(boundary, ST_SetSRID(ST_MakePoint($1, $2), 4326))
-      LIMIT 1;
+        SELECT id, zone_name, city
+        FROM service_zones
+        WHERE is_active = TRUE
+          AND ST_Contains(
+            boundary,
+            ST_SetSRID(ST_MakePoint($1, $2), 4326)
+          )
+        LIMIT 1;
       `,
       [lng, lat]
     );
 
-    if (zoneRes.rows.length === 0) {
-      await client.query('ROLLBACK');
-      transactionStarted = false;
-      return res.status(400).json({
-        error: 'Selected coordinates are outside all active service zones.',
-      });
+    if (!zoneRes.rows.length) {
+      return await fail(
+        400,
+        'Selected coordinates are outside all active service zones.'
+      );
     }
 
     const verifiedZone = zoneRes.rows[0];
-    if (!Number.isNaN(requestedZoneId) && requestedZoneId !== verifiedZone.id) {
-      await client.query('ROLLBACK');
-      transactionStarted = false;
-      return res.status(400).json({
-        error: 'Coordinates do not match the requested service zone.',
-      });
+
+    if (
+      !Number.isNaN(requestedZoneId) &&
+      requestedZoneId !== verifiedZone.id
+    ) {
+      return await fail(
+        400,
+        'Coordinates do not match the requested service zone.'
+      );
     }
 
-    // 2. Fetch and validate the service within this verified zone
+    // 2. Fetch the active service.
     const serviceRes = await client.query(
       `
-      SELECT
-        id,
-        zone_id,
-        category,
-        title,
-        base_price,
-        duration_mins,
-        COALESCE(is_sec_9_5, FALSE) AS is_sec_9_5,
-        COALESCE(service_gst_rate, 0) AS service_gst_rate
-      FROM services
-      WHERE id = $1 AND zone_id = $2 AND is_active = TRUE;
+        SELECT
+          id,
+          zone_id,
+          category,
+          title,
+          base_price,
+          duration_mins,
+          COALESCE(is_sec_9_5, FALSE) AS is_sec_9_5,
+          COALESCE(service_gst_rate, 0) AS service_gst_rate
+        FROM services
+        WHERE id = $1
+          AND zone_id = $2
+          AND is_active = TRUE;
       `,
       [serviceId, verifiedZone.id]
     );
 
-    if (serviceRes.rows.length === 0) {
-      await client.query('ROLLBACK');
-      transactionStarted = false;
-      return res.status(404).json({
-        error: 'Service is not available in this service zone.',
-      });
+    if (!serviceRes.rows.length) {
+      return await fail(
+        404,
+        'Service is not available in this service zone.'
+      );
     }
 
     const service = serviceRes.rows[0];
-    const unitPrice = Number(service.base_price);
-    const grossAmount = round2(unitPrice * quantity);
 
-    if (isSlotPastForDate(scheduledDate, scheduledSlot, 0)) {
-      await client.query('ROLLBACK');
-      transactionStarted = false;
-      return res.status(400).json({
-        error: 'Selected time slot has already passed. Please choose an upcoming slot.',
-      });
-    }
+    // 3. Fetch all active option groups and options for this service.
+    const groupsRes = await client.query(
+      `
+        SELECT
+          g.id AS group_id,
+          g.group_name,
+          g.selection_type,
+          g.pricing_mode,
+          g.is_required,
+          g.min_selections,
+          g.max_selections,
+          o.id AS option_id,
+          o.option_name,
+          o.description AS option_description,
+          o.price_value,
+          o.duration_adjustment_mins
+        FROM service_option_groups g
+        LEFT JOIN service_options o
+          ON o.group_id = g.id
+          AND o.is_active = TRUE
+        WHERE g.service_id = $1
+          AND g.is_active = TRUE
+        ORDER BY g.display_order, o.display_order, o.id;
+      `,
+      [serviceId]
+    );
 
-    if (exceedsWorkCutoff(scheduledSlot, service.duration_mins, quantity)) {
-      await client.query('ROLLBACK');
-      transactionStarted = false;
-      return res.status(400).json({
-        error: 'Selected slot and quantity exceed the 9:00 PM IST working cutoff.',
-      });
-    }
+const groupMap = new Map();
 
-    // 3. Auto-dispatch an available, unregistered verified partner in this zone & category
+for (const row of groupsRes.rows) {
+  const currentGroupId = Number(row.group_id);
 
-    
-const matchedPartner = await findAvailablePartner(
-  {
-    serviceId: service.id, // Required by dispatchService
-    zoneId: verifiedZone.id,
-    category: service.category,
-    scheduledDate,
-    scheduledSlot,
-    durationMins: service.duration_mins,
-    quantity,
-  },
-  client
+  if (!groupMap.has(currentGroupId)) {
+    groupMap.set(currentGroupId, {
+      id: currentGroupId,
+      name: row.group_name,
+      selectionType: row.selection_type,
+      pricingMode: row.pricing_mode,
+      isRequired: row.is_required,
+      minSelections: Number(row.min_selections || 0),
+      maxSelections:
+        row.max_selections == null
+          ? null
+          : Number(row.max_selections),
+      options: [],
+    });
+  }
+
+  if (row.option_id !== null) {
+    groupMap.get(currentGroupId).options.push({
+      id: Number(row.option_id),
+      name: row.option_name,
+      description: row.option_description || '',
+      price: Number(row.price_value || 0),
+      durationAdjustment: Number(
+        row.duration_adjustment_mins || 0
+      ),
+    });
+  }
+}
+
+const activeGroups = [...groupMap.values()];
+
+    const requestedSelections = Array.isArray(
+      configuration.optionGroupSelections
+    )
+      ? configuration.optionGroupSelections
+      : [];
+
+ console.log('[BOOKING SELECTION DETAILS]', {
+  serviceId,
+  groups: activeGroups.map(group => ({
+    id: group.id,
+    name: group.name,
+    options: group.options.map(option => ({
+      id: option.id,
+      name: option.name,
+      price: option.price,
+    })),
+  })),
+  submittedSelections: requestedSelections,
+});
+
+
+    // Reject duplicate or unknown group IDs.
+    const requestedGroupIds = requestedSelections.map(
+  item => Number(item.groupId ?? item.group_id)
 );
 
-    if (!matchedPartner) {
-      await client.query('ROLLBACK');
-      transactionStarted = false;
-      return res.status(409).json({
-        error:
-          'No service partner is available for the selected date and time slot. Please choose another available slot.',
+const duplicateGroupIds =
+  new Set(requestedGroupIds).size !== requestedGroupIds.length;
+
+const invalidGroupIds = requestedGroupIds.filter(
+  id => !Number.isInteger(id) ||
+        !activeGroups.some(group => Number(group.id) === id)
+);
+
+if (duplicateGroupIds || invalidGroupIds.length > 0) {
+  console.error('[INVALID OPTION GROUP SELECTION]', {
+    serviceId,
+    requestedGroupIds,
+    invalidGroupIds,
+    activeGroupIds: activeGroups.map(group => group.id),
+    duplicateGroupIds,
+  });
+
+  return await fail(
+    400,
+    'Selected package configuration is outdated or invalid. Please reopen the service and select the options again.'
+  );
+}
+
+    if (
+      new Set(requestedGroupIds).size !== requestedGroupIds.length ||
+      requestedGroupIds.some(
+        (id) => !activeGroups.some((group) => group.id === id)
+      )
+    ) {
+      return await fail(400, 'Invalid service option group selection.');
+    }
+
+    let packagePrice = Number(service.base_price || 0);
+    let optionAdjustments = 0;
+    let durationAdjustment = 0;
+    let selectedBasePriceOptionId = null;
+
+    const selectedGroupSnapshots = [];
+    const selectedOptionSnapshots = [];
+
+    const basePriceGroups = activeGroups.filter(
+      (group) => group.pricingMode === 'BASE_PRICE'
+    );
+
+    if (basePriceGroups.length > 1) {
+      return await fail(
+        400,
+        'This service has an invalid configuration: multiple base-price groups.'
+      );
+    }
+
+    // 4. Validate selections and calculate package/option pricing.
+    for (const group of activeGroups) {
+      const submitted = requestedSelections.find(
+        (item) => Number(item.groupId) === group.id
+      );
+
+      const submittedIds = submitted?.optionIds ?? [];
+
+      if (
+        !Array.isArray(submittedIds) ||
+        submittedIds.some(
+          (id) => !Number.isInteger(Number(id))
+        )
+      ) {
+        return await fail(
+          400,
+          `Invalid selection in ${group.name}.`
+        );
+      }
+
+      const optionIds = submittedIds.map(Number);
+
+      if (new Set(optionIds).size !== optionIds.length) {
+        return await fail(
+          400,
+          `Duplicate options selected in ${group.name}.`
+        );
+      }
+
+      const selectedOptions = group.options.filter(
+        (option) => optionIds.includes(option.id)
+      );
+
+      if (selectedOptions.length !== optionIds.length) {
+        return await fail(
+          400,
+          `One or more selected options in ${group.name} are invalid or inactive.`
+        );
+      }
+
+      const count = selectedOptions.length;
+      const min = group.minSelections;
+      const max = group.maxSelections ??
+        (group.selectionType === 'SINGLE' ? 1 : 999);
+
+      if (
+        (group.isRequired && count < Math.max(1, min)) ||
+        count < min ||
+        count > max ||
+        (group.selectionType === 'SINGLE' && count > 1)
+      ) {
+        return await fail(
+          400,
+          `Please select valid options in ${group.name}.`
+        );
+      }
+
+      selectedGroupSnapshots.push({
+        groupId: group.id,
+        groupName: group.name,
+        selectionType: group.selectionType,
+        pricingMode: group.pricingMode,
+        optionIds,
+        options: selectedOptions.map((option) => ({
+          optionId: option.id,
+          optionName: option.name,
+          price: option.price,
+          durationAdjustment: option.durationAdjustment,
+        })),
       });
+
+      for (const option of selectedOptions) {
+        selectedOptionSnapshots.push({
+          groupId: group.id,
+          groupName: group.name,
+          optionId: option.id,
+          optionName: option.name,
+          priceValue: option.price,
+        });
+
+        if (group.pricingMode === 'BASE_PRICE') {
+          packagePrice = option.price;
+          selectedBasePriceOptionId = option.id;
+        } else if (group.pricingMode === 'ADJUSTMENT') {
+          optionAdjustments += option.price;
+        }
+
+        durationAdjustment += option.durationAdjustment;
+      }
+    }
+
+    // 5. Fetch and validate selected add-ons.
+    const submittedAddonIds = Array.isArray(configuration.addonIds)
+      ? configuration.addonIds.map(Number)
+      : [];
+
+    if (
+      submittedAddonIds.some((id) => !Number.isInteger(id)) ||
+      new Set(submittedAddonIds).size !== submittedAddonIds.length
+    ) {
+      return await fail(400, 'Invalid add-on selection.');
+    }
+
+    const addonsRes = await client.query(
+      `
+        SELECT
+          id,
+          addon_name,
+          description,
+          price,
+          pricing_type,
+          max_quantity
+        FROM service_addons
+        WHERE service_id = $1
+          AND is_active = TRUE
+          AND id = ANY($2::int[]);
+      `,
+      [serviceId, submittedAddonIds]
+    );
+
+    if (addonsRes.rows.length !== submittedAddonIds.length) {
+      return await fail(
+        400,
+        'One or more selected add-ons are invalid or inactive.'
+      );
+    }
+
+    let addonPerUnit = 0;
+    let addonFixed = 0;
+
+    const selectedAddonSnapshots = addonsRes.rows.map((addon) => {
+      const price = Number(addon.price || 0);
+      const pricingType = String(addon.pricing_type || 'FIXED').toUpperCase();
+
+      if (!['FIXED', 'PER_UNIT'].includes(pricingType)) {
+        throw new Error(
+          `Invalid pricing type configured for add-on ${addon.id}.`
+        );
+      }
+
+      if (price < 0 || !Number.isFinite(price)) {
+        throw new Error(
+          `Invalid price configured for add-on ${addon.id}.`
+        );
+      }
+
+      if (pricingType === 'PER_UNIT') {
+        addonPerUnit += price;
+      } else {
+        addonFixed += price;
+      }
+
+      return {
+        addonId: addon.id,
+        addonName: addon.addon_name,
+        description: addon.description || '',
+        price,
+        pricingType,
+      };
+    });
+
+    // 6. Calculate the authoritative booking price.
+    const unitPrice = round2(
+      packagePrice + optionAdjustments + addonPerUnit
+    );
+
+    const grossAmount = round2(
+      unitPrice * quantity + addonFixed
+    );
+
+    if (!Number.isFinite(grossAmount) || grossAmount < 0) {
+      return await fail(400, 'Invalid booking amount.');
+    }
+
+    const estimatedDuration = Math.max(
+      0,
+      Number(service.duration_mins || 0) + durationAdjustment
+    );
+
+    const totalDuration = estimatedDuration * quantity;
+
+    // Immutable snapshot. Prices and labels come from PostgreSQL,
+    // not from the customer-supplied price summary.
+    const bookingConfigurationSnapshot = {
+      version: 1,
+      quantity,
+      optionGroupSelections: selectedGroupSnapshots,
+      selectedOptionIds: selectedOptionSnapshots.map(
+        (option) => option.optionId
+      ),
+      selectedOptions: selectedOptionSnapshots,
+      basePriceOptionId: selectedBasePriceOptionId,
+      addonIds: selectedAddonSnapshots.map(
+        (addon) => addon.addonId
+      ),
+      selectedAddons: selectedAddonSnapshots,
+      pricing: {
+        serviceBasePrice: Number(service.base_price || 0),
+        packagePrice: round2(packagePrice),
+        optionAdjustments: round2(optionAdjustments),
+        addonTotalPerUnit: round2(addonPerUnit),
+        addonFixed: round2(addonFixed),
+        unitPrice,
+        totalPrice: grossAmount,
+        estimatedDuration,
+        totalDuration,
+      },
+    };
+
+    // 7. Validate the selected time slot using the configured duration.
+    if (isSlotPastForDate(scheduledDate, scheduledSlot, 0)) {
+      return await fail(
+        400,
+        'Selected time slot has already passed. Please choose an upcoming slot.'
+      );
+    }
+
+    if (exceedsWorkCutoff(scheduledSlot, estimatedDuration, quantity)) {
+      return await fail(
+        400,
+        'Selected slot and quantity exceed the 9:00 PM IST working cutoff.'
+      );
+    }
+
+    // 8. Automatically dispatch an available verified partner.
+    const matchedPartner = await findAvailablePartner(
+      {
+        serviceId: service.id,
+        zoneId: verifiedZone.id,
+        category: service.category,
+        scheduledDate,
+        scheduledSlot,
+        durationMins: estimatedDuration,
+        quantity,
+      },
+      client
+    );
+
+    if (!matchedPartner) {
+      return await fail(
+        409,
+        'No service partner is available for the selected date and time slot. Please choose another available slot.'
+      );
     }
 
     const partnerId = matchedPartner.partner_id;
     const bookingStatus = 'ASSIGNED';
 
-    // Default platform commission is 10% (+ 18% GST on commission); Housekeeping also carries 18% Sec 9(5) tax
-    const isSec95 = Boolean(service.is_sec_9_5) || isHousekeepingCategory(service.category);
+    // 9. Calculate GST and commission using the configured booking amount.
+    const isSec95 =
+      Boolean(service.is_sec_9_5) ||
+      isHousekeepingCategory(service.category);
+
     const serviceGstRate = isSec95
       ? Number(service.service_gst_rate) > 0
         ? Number(service.service_gst_rate)
         : 5
       : 0;
+
     const commissionRate =
-      matchedPartner.commission_rate !== undefined && matchedPartner.commission_rate !== null
+      matchedPartner.commission_rate !== undefined &&
+      matchedPartner.commission_rate !== null
         ? Number(matchedPartner.commission_rate)
         : 10;
 
@@ -364,100 +742,106 @@ const matchedPartner = await findAvailablePartner(
     const bookingCode = generateBookingCode();
     const completionOtp = generateCompletionOtp();
 
-    // 4. Insert booking record with PostGIS customer_location point and full tax/commission split
+    // 10. Save booking and configuration snapshot together.
     const bookingInsertRes = await client.query(
       `
-      INSERT INTO bookings (
-        booking_code,
-        customer_id,
-        partner_id,
-        zone_id,
-        service_id,
-        quantity,
-        address_line,
-        customer_location,
-        scheduled_date,
-        scheduled_slot,
-        gross_amount,
-        is_sec_9_5,
-        taxable_service_amount,
-        service_gst_rate,
-        service_gst_amount,
-        commission_rate,
-        commission_amount,
-        commission_gst_rate,
-        commission_gst_amount,
-        platform_fee,
-        total_partner_deduction,
-        partner_earning,
-        completion_otp,
-        status
-      )
-      VALUES (
-        $1, $2, $3, $4, $5, $6, $7,
-        ST_SetSRID(ST_MakePoint($8, $9), 4326),
-        $10::date, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23, $24, $25
-      )
-      RETURNING
-        id,
-        booking_code,
-        customer_id,
-        partner_id,
-        zone_id,
-        service_id,
-        quantity,
-        address_line,
-        TO_CHAR(scheduled_date, 'YYYY-MM-DD') AS scheduled_date,
-        scheduled_slot,
-        gross_amount,
-        is_sec_9_5,
-        taxable_service_amount,
-        service_gst_rate,
-        service_gst_amount,
-        commission_rate,
-        commission_amount,
-        commission_gst_rate,
-        commission_gst_amount,
-        platform_fee,
-        total_partner_deduction,
-        partner_earning,
-        completion_otp,
-        status,
-        created_at;
+        INSERT INTO bookings (
+          booking_code,
+          customer_id,
+          partner_id,
+          zone_id,
+          service_id,
+          quantity,
+          address_line,
+          customer_location,
+          scheduled_date,
+          scheduled_slot,
+          gross_amount,
+          is_sec_9_5,
+          taxable_service_amount,
+          service_gst_rate,
+          service_gst_amount,
+          commission_rate,
+          commission_amount,
+          commission_gst_rate,
+          commission_gst_amount,
+          platform_fee,
+          total_partner_deduction,
+          partner_earning,
+          completion_otp,
+          status,
+          booking_configuration
+        )
+        VALUES (
+          $1, $2, $3, $4, $5, $6, $7,
+          ST_SetSRID(ST_MakePoint($8, $9), 4326),
+          $10::date, $11, $12, $13, $14, $15,
+          $16, $17, $18, $19, $20, $21, $22,
+          $23, $24, $25, $26::jsonb
+        )
+        RETURNING
+          id,
+          booking_code,
+          customer_id,
+          partner_id,
+          zone_id,
+          service_id,
+          quantity,
+          address_line,
+          TO_CHAR(scheduled_date, 'YYYY-MM-DD') AS scheduled_date,
+          scheduled_slot,
+          gross_amount,
+          is_sec_9_5,
+          taxable_service_amount,
+          service_gst_rate,
+          service_gst_amount,
+          commission_rate,
+          commission_amount,
+          commission_gst_rate,
+          commission_gst_amount,
+          platform_fee,
+          total_partner_deduction,
+          partner_earning,
+          completion_otp,
+          status,
+          booking_configuration,
+          created_at;
       `,
       [
-        bookingCode,
-        customerId,
-        partnerId,
-        verifiedZone.id,
-        service.id,
-        quantity,
-        addressLine,
-        lng,
-        lat,
-        scheduledDate,
-        scheduledSlot,
-        financials.gross_amount,
-        financials.is_sec_9_5,
-        financials.taxable_service_amount,
-        financials.service_gst_rate,
-        financials.service_gst_amount,
-        financials.commission_rate,
-        financials.commission_amount,
-        financials.commission_gst_rate,
-        financials.commission_gst_amount,
-        financials.platform_fee,
-        financials.total_partner_deduction,
-        financials.partner_earning,
-        completionOtp,
-        bookingStatus,
-      ]
+  bookingCode,
+  customerId,
+  partnerId,
+  verifiedZone.id,
+  service.id,
+  quantity,
+  addressLine,
+  lng,
+  lat,
+  scheduledDate,
+  scheduledSlot,
+  financials.gross_amount,
+  financials.is_sec_9_5,
+  financials.taxable_service_amount,
+  financials.service_gst_rate,
+  financials.service_gst_amount,
+  financials.commission_rate,
+  financials.commission_amount,
+  financials.commission_gst_rate,
+  financials.commission_gst_amount,
+  financials.platform_fee,
+  financials.total_partner_deduction,
+  financials.partner_earning,
+  completionOtp,
+  bookingStatus,
+  JSON.stringify(bookingConfigurationSnapshot),
+]
     );
 
     const createdBooking = bookingInsertRes.rows[0];
 
-    // 5. Create initial payment record (and Razorpay order if ONLINE)
+    // 11. Create initial payment record and Razorpay order if ONLINE.
     const provider = paymentMethod === 'ONLINE' ? 'RAZORPAY' : 'CASH';
+
     let razorpayOrderPayload = null;
     let gatewayOrderId = null;
 
@@ -477,6 +861,7 @@ const matchedPartner = await findAvailablePartner(
       });
 
       gatewayOrderId = rpOrder.id;
+
       razorpayOrderPayload = {
         id: rpOrder.id,
         amount: rpOrder.amount,
@@ -487,17 +872,29 @@ const matchedPartner = await findAvailablePartner(
 
     await client.query(
       `
-      INSERT INTO payments (booking_id, payment_method, provider, amount, status, gateway_order_id)
-      VALUES ($1, $2, $3, $4, 'PENDING', $5);
+        INSERT INTO payments (
+          booking_id,
+          payment_method,
+          provider,
+          amount,
+          status,
+          gateway_order_id
+        )
+        VALUES ($1, $2, $3, $4, 'PENDING', $5);
       `,
-      [createdBooking.id, paymentMethod, provider, grossAmount, gatewayOrderId]
+      [
+        createdBooking.id,
+        paymentMethod,
+        provider,
+        grossAmount,
+        gatewayOrderId,
+      ]
     );
 
     await client.query('COMMIT');
     transactionStarted = false;
 
-    // Notify the assigned partner after the booking transaction is committed.
-    // A notification failure must not reverse or fail an already-created booking.
+    // 12. Notify the assigned partner after successful commit.
     try {
       await notifyPartnerBookingAssigned({
         partnerId,
@@ -532,17 +929,22 @@ const matchedPartner = await findAvailablePartner(
         partner_name: matchedPartner.partner_name,
         partner_phone: matchedPartner.partner_phone,
       },
-      ...(razorpayOrderPayload ? { razorpayOrder: razorpayOrderPayload } : {}),
+      ...(razorpayOrderPayload
+        ? { razorpayOrder: razorpayOrderPayload }
+        : {}),
     });
+
   } catch (err) {
     if (transactionStarted) {
       await client.query('ROLLBACK').catch(() => {});
     }
+
     next(err);
   } finally {
     client.release();
   }
 }
+
 
 /**
  * POST /api/payments/razorpay/verify
@@ -663,6 +1065,8 @@ export async function verifyRazorpayPayment(req, res, next) {
  * Protected (CUSTOMER)
  * Returns the authenticated customer's bookings with partner info and completion_otp.
  */
+
+
 export async function getMyBookings(req, res, next) {
   try {
     const customerId = req.user.id;
@@ -673,6 +1077,7 @@ export async function getMyBookings(req, res, next) {
         b.id,
         b.booking_code,
         b.quantity,
+        b.booking_configuration,
         b.status,
         b.address_line,
         TO_CHAR(b.scheduled_date, 'YYYY-MM-DD') AS scheduled_date,
@@ -728,6 +1133,8 @@ export async function getMyBookings(req, res, next) {
     next(err);
   }
 }
+
+
 
 /**
  * PATCH /api/bookings/:id/cancel

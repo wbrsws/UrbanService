@@ -251,10 +251,15 @@ export default function CheckoutDrawer({
   ]);
 
   useEffect(() => {
-    setQuantity(1);
+    const incomingQuantity = Number(service?.bookingOptions?.quantity);
+    setQuantity(
+      Number.isFinite(incomingQuantity) && incomingQuantity >= 1
+        ? Math.min(10, Math.floor(incomingQuantity))
+        : 1
+    );
     setError('');
     setConfirmedBooking(null);
-  }, [service?.id]);
+  }, [service?.id, service?.bookingOptions?.quantity]);
 
   useEffect(() => {
     if (open && !confirmedBooking) {
@@ -264,9 +269,22 @@ export default function CheckoutDrawer({
 
   if (!service) return null;
 
-  const unitPrice = Number(service.base_price || 0);
-  const totalPayable = unitPrice * quantity;
-  const totalDurationMins = (Number(service.duration_mins) || 0) * quantity;
+  const selectedPricing = service.bookingOptions?.pricing || {};
+  const unitPrice = Number(
+    selectedPricing.unitPrice ?? service.bookingOptions?.unitPrice ?? service.base_price ?? 0
+  );
+  const fixedAddons = Number(selectedPricing.addonFixed || 0);
+  const totalPayable = unitPrice * quantity + fixedAddons;
+  const totalDurationMins =
+    Number(selectedPricing.estimatedDuration || service.duration_mins || 0) * quantity;
+  const selectedPackageOptions = Array.isArray(service.bookingOptions?.selectedOptions)
+    ? service.bookingOptions.selectedOptions
+    : [];
+  const selectedAddonDetails = Array.isArray(service.bookingOptions?.selectedAddons)
+    ? service.bookingOptions.selectedAddons
+    : [];
+  const hasSelectedConfiguration =
+    selectedPackageOptions.length > 0 || selectedAddonDetails.length > 0;
 
   const displayedSlots = normalizeSlotsList(
     slotAvailability.length > 0
@@ -393,16 +411,22 @@ export default function CheckoutDrawer({
     setSubmitting(true);
     try {
       const payload = {
-        service_id: service.id,
-        zone_id: zone.id,
-        lat: coords.lat,
-        lng: coords.lng,
-        quantity,
-        address_line: addressLine.trim(),
-        scheduled_date: scheduledDate,
-        scheduled_slot: scheduledSlot,
-        payment_method: paymentMethod,
-      };
+            service_id: service.id,
+            zone_id: zone.id,
+            lat: coords.lat,
+            lng: coords.lng,
+            quantity,
+            address_line: addressLine.trim(),
+            scheduled_date: scheduledDate,
+            scheduled_slot: scheduledSlot,
+            payment_method: paymentMethod,
+
+            // Selected package, options and add-ons
+            booking_configuration: {
+              ...(service.bookingOptions || {}),
+              quantity,
+            },
+          };
 
       const { data } = await axiosClient.post('/bookings', payload);
 
@@ -445,11 +469,11 @@ export default function CheckoutDrawer({
     },
     paper: {
       sx: {
-        width: '80%',
-        maxWidth: { xs: 'calc(100% - 24px)', sm: 440 },
-        maxHeight: 'calc(100dvh - 32px)',
-        m: { xs: 1.5, sm: 2 },
-        borderRadius: { xs: '10px', sm: '12px' },
+        width: { xs: 'calc(100% - 16px)', sm: '100%' },
+        maxWidth: { xs: 440, sm: 460 },
+        maxHeight: 'calc(100dvh - 20px)',
+        m: { xs: 1, sm: 2 },
+        borderRadius: { xs: '14px', sm: '16px' },
         bgcolor: '#FFFFFF',
         overflow: 'hidden',
         boxShadow: '0 24px 80px rgba(0,0,0,0.30)',
@@ -480,10 +504,13 @@ export default function CheckoutDrawer({
 >
         <Box
           sx={{
+            position: 'relative',
             display: 'flex',
             alignItems: 'center',
-            justifyContent: 'space-between',
+            justifyContent: 'flex-start',
             gap: 1.5,
+            minHeight: 58,
+            pr: 7,
             mx: { xs: -1.75, sm: -2.5, md: -3 },
             mt: { xs: -1.5, sm: -2.5 },
             mb: { xs: 1.5, sm: 2.5 },
@@ -494,7 +521,7 @@ export default function CheckoutDrawer({
             boxShadow: '0 4px 14px rgba(67, 56, 202, 0.18)',
           }}
         >
-          <Box sx={{ minWidth: 0, flex: 1 }}>
+          <Box sx={{ minWidth: 0, flex: 1, pr: 1 }}>
             <Typography
               sx={{
                 fontSize: { xs: 16, sm: 20 },
@@ -514,9 +541,14 @@ export default function CheckoutDrawer({
             size="small"
             aria-label="Close checkout"
             sx={{
+              position: 'absolute',
+              right: { xs: 8, sm: 12 },
+              top: '50%',
+              transform: 'translateY(-50%)',
               flexShrink: 0,
-              ml: 'auto',
               color: '#FFFFFF',
+              width: 38,
+              height: 38,
               bgcolor: 'rgba(255,255,255,0.14)',
               border: '1px solid rgba(255,255,255,0.28)',
               '&:hover': { bgcolor: 'rgba(255,255,255,0.24)' },
@@ -637,6 +669,89 @@ export default function CheckoutDrawer({
                 </Stack>
               </Paper>
 
+              {/* Selected package and add-ons */}
+              {hasSelectedConfiguration && (
+                <Paper
+                  variant="outlined"
+                  sx={{
+                    p: { xs: 1.3, sm: 1.8 },
+                    borderRadius: 2,
+                    borderColor: '#E7E3F2',
+                    bgcolor: '#FCFBFF',
+                  }}
+                >
+                  <Typography
+                    sx={{ fontSize: { xs: 12, sm: 14 }, fontWeight: 800, color: '#17172F', mb: 1.1 }}
+                  >
+                    Your Selected Options
+                  </Typography>
+
+                  {selectedPackageOptions.length > 0 && (
+                    <Box sx={{ mb: selectedAddonDetails.length ? 1.2 : 0 }}>
+                      <Typography sx={{ fontSize: 10, fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.45, mb: 0.55 }}>
+                        Package & variants
+                      </Typography>
+                      <Stack spacing={0.65}>
+                        {selectedPackageOptions.map((option, index) => (
+                          <Box
+                            key={option.optionId ?? index}
+                            sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 1.2 }}
+                          >
+                            <Box sx={{ minWidth: 0 }}>
+                              <Typography sx={{ fontSize: 11.5, fontWeight: 700, color: '#252344' }}>
+                                {option.optionName || 'Selected option'}
+                              </Typography>
+                              {option.groupName && (
+                                <Typography sx={{ fontSize: 9.5, color: '#64748B' }}>
+                                  {option.groupName}
+                                </Typography>
+                              )}
+                            </Box>
+                            <Typography sx={{ flexShrink: 0, fontSize: 11, fontWeight: 700, color: '#4338CA', whiteSpace: 'nowrap' }}>
+                              ₹{Number(option.priceValue || 0).toFixed(2)}
+                            </Typography>
+                          </Box>
+                        ))}
+                      </Stack>
+                    </Box>
+                  )}
+
+                  {selectedAddonDetails.length > 0 && (
+                    <Box>
+                      <Divider sx={{ mb: 1 }} />
+                      <Typography sx={{ fontSize: 10, fontWeight: 800, color: '#64748B', textTransform: 'uppercase', letterSpacing: 0.45, mb: 0.55 }}>
+                        Add-on services
+                      </Typography>
+                      <Stack spacing={0.65}>
+                        {selectedAddonDetails.map((addon, index) => (
+                          <Box
+                            key={addon.addonId ?? index}
+                            sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 1.2 }}
+                          >
+                            <Box sx={{ minWidth: 0 }}>
+                              <Typography sx={{ fontSize: 11.5, fontWeight: 700, color: '#252344' }}>
+                                {addon.addonName || 'Additional service'}
+                              </Typography>
+                              {addon.description && (
+                                <Typography sx={{ fontSize: 9.5, color: '#64748B' }}>
+                                  {addon.description}
+                                </Typography>
+                              )}
+                              <Typography sx={{ fontSize: 9.5, color: '#64748B' }}>
+                                {addon.pricingType === 'PER_UNIT' ? 'Charged per unit' : 'One-time charge'}
+                              </Typography>
+                            </Box>
+                            <Typography sx={{ flexShrink: 0, fontSize: 11, fontWeight: 700, color: '#4338CA', whiteSpace: 'nowrap' }}>
+                              +₹{Number(addon.price || 0).toFixed(2)}{addon.pricingType === 'PER_UNIT' ? ' / unit' : ''}
+                            </Typography>
+                          </Box>
+                        ))}
+                      </Stack>
+                    </Box>
+                  )}
+                </Paper>
+              )}
+
               {/* Quantity Selector */}
               <Paper
                 variant="outlined"
@@ -647,9 +762,12 @@ export default function CheckoutDrawer({
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  columnGap: 1.5,
+                  rowGap: 1.1,
                 }}
               >
-                <Box>
+                <Box sx={{ flex: '1 1 125px', minWidth: 0 }}>
                   <Typography sx={{ fontSize: { xs: 12, sm: 14 }, fontWeight: 750, color: '#17172F' }}>
                     Quantity / Units
                   </Typography>
@@ -659,7 +777,11 @@ export default function CheckoutDrawer({
                   </Typography>
                 </Box>
 
-                <Stack direction="row" spacing={1} sx={{ alignItems: 'center' }}>
+                <Stack
+                  direction="row"
+                  spacing={1}
+                  sx={{ alignItems: 'center', ml: 'auto', flexShrink: 0 }}
+                >
                   <IconButton
                     size="small"
                     aria-label="Decrease quantity"
@@ -812,21 +934,50 @@ export default function CheckoutDrawer({
 
               <Divider />
 
-              <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'center' }}>
-                <Box>
-                  <Typography sx={{ fontSize: { xs: 13, sm: 15 }, fontWeight: 750 }}>
-                    Total Payable
-                  </Typography>
-                  {quantity > 1 && (
-                    <Typography variant="caption" color="text.secondary">
-                      {quantity} units × ₹{unitPrice.toFixed(2)}
+              <Paper
+                variant="outlined"
+                sx={{
+                  p: { xs: 1.5, sm: 2 },
+                  borderRadius: 2.5,
+                  borderColor: '#DDD9F8',
+                  bgcolor: '#F7F6FF',
+                }}
+              >
+                <Stack
+                  direction="row"
+                  sx={{
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    gap: 1.5,
+                  }}
+                >
+                  <Box sx={{ minWidth: 0 }}>
+                    <Typography sx={{ fontSize: { xs: 13, sm: 15 }, fontWeight: 800, color: '#17172F' }}>
+                      Total Payable
                     </Typography>
-                  )}
-                </Box>
-                <Typography sx={{ fontSize: { xs: 19, sm: 22 }, fontWeight: 850, color: '#4338CA' }}>
-                  ₹{totalPayable.toFixed(2)}
-                </Typography>
-              </Stack>
+                    <Typography
+                      variant="caption"
+                      color="text.secondary"
+                      sx={{ display: 'block', lineHeight: 1.4 }}
+                    >
+                      {quantity} {quantity === 1 ? 'unit' : 'units'}
+                      {fixedAddons > 0 ? ' • Includes one-time add-ons' : ''}
+                    </Typography>
+                  </Box>
+                  <Typography
+                    sx={{
+                      flexShrink: 0,
+                      fontSize: { xs: 19, sm: 22 },
+                      fontWeight: 900,
+                      color: '#4338CA',
+                      whiteSpace: 'nowrap',
+                      fontVariantNumeric: 'tabular-nums',
+                    }}
+                  >
+                    ₹{totalPayable.toFixed(2)}
+                  </Typography>
+                </Stack>
+              </Paper>
 
               {isLoggedIn ? (
                 <Button

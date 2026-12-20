@@ -217,6 +217,7 @@ const servicePreferencesRes = await query(
       SELECT
         b.id,
         b.booking_code,
+        b.booking_configuration,
         b.quantity,
         b.status,
         TO_CHAR(b.scheduled_date, 'YYYY-MM-DD') AS scheduled_date,
@@ -524,6 +525,7 @@ export async function completeJobWithOtp(req, res, next) {
       SELECT
         b.id,
         b.booking_code,
+        b.booking_configuration,
         b.customer_id,
         b.partner_id,
         b.zone_id,
@@ -1160,6 +1162,7 @@ export async function saveWeeklySchedule(req, res, next) {
         SELECT
           b.id,
           b.booking_code,
+          b.booking_configuration,
           b.scheduled_date,
           b.scheduled_slot,
           EXTRACT(DOW FROM b.scheduled_date)::int AS day_of_week,
@@ -1412,7 +1415,8 @@ export async function createAvailabilityException(req, res, next) {
         `
         SELECT
           b.id,
-          b.booking_code
+          b.booking_code,
+          b.booking_configuration
         FROM bookings b
         JOIN services s
           ON s.id = b.service_id

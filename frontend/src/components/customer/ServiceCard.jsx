@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   Card,
   CardContent,
@@ -18,6 +18,8 @@ import PlumbingIcon from '@mui/icons-material/Plumbing';
 import FemaleIcon from '@mui/icons-material/Female';
 import HomeRepairServiceIcon from '@mui/icons-material/HomeRepairService';
 import SpaIcon from '@mui/icons-material/Spa';
+
+import ServiceDetailsDialog from './ServiceDetailsDialog';
 
 const COLORS = {
   primary: '#4338CA',
@@ -93,6 +95,8 @@ export default function ServiceCard({ service, onSelectService }) {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
+
+  const [detailsOpen, setDetailsOpen] = useState(false);
 
   return (
     <Card
@@ -262,36 +266,64 @@ export default function ServiceCard({ service, onSelectService }) {
       </CardContent>
 
       {/* BOOKING ACTION */}
-      <CardActions
-        sx={{
-          p: { xs: 0.8, sm: 1.5 },
-          pt: 0,
-        }}
-      >
-        <Button
-          fullWidth
-          variant="contained"
-          onClick={() => onSelectService(service)}
-          sx={{
-            minHeight: { xs: 32, sm: 40 },
-            px: { xs: 0.8, sm: 2 },
-            borderRadius: { xs: 1.5, sm: 2 },
-            bgcolor: COLORS.primary,
-            color: '#FFFFFF',
-            fontSize: { xs: 9.5, sm: 12 },
-            fontWeight: 800,
-            letterSpacing: { xs: 0.15, sm: 0.35 },
-            textTransform: 'none',
-            boxShadow: 'none',
-            '&:hover': {
-              bgcolor: COLORS.primaryDark,
-              boxShadow: 'none',
-            },
-          }}
-        >
-          Book Service
-        </Button>
-      </CardActions>
+     <CardActions
+  sx={{
+    p: { xs: 0.7, sm: 1.2 },
+    pt: 0,
+    display: 'flex',
+    gap: 0.7,
+  }}
+>
+  <Button
+    fullWidth
+    variant="outlined"
+    onClick={() => setDetailsOpen(true)}
+    sx={{
+      minWidth: 0,
+      minHeight: { xs: 31, sm: 38 },
+      borderRadius: 1.5,
+      borderColor: COLORS.primary,
+      color: COLORS.primary,
+      fontSize: { xs: 9, sm: 11 },
+      fontWeight: 750,
+      textTransform: 'none',
+      px: 0.5,
+    }}
+  >
+    View Details
+  </Button>
+
+  <Button
+    fullWidth
+    variant="contained"
+    onClick={() => onSelectService(service)}
+    sx={{
+      minWidth: 0,
+      minHeight: { xs: 31, sm: 38 },
+      borderRadius: 1.5,
+      bgcolor: COLORS.primary,
+      color: '#FFFFFF',
+      fontSize: { xs: 9, sm: 11 },
+      fontWeight: 800,
+      textTransform: 'none',
+      px: 0.5,
+      boxShadow: 'none',
+      '&:hover': {
+        bgcolor: COLORS.primaryDark,
+        boxShadow: 'none',
+      },
+    }}
+  >
+    Book Now
+  </Button>
+</CardActions>
+
+<ServiceDetailsDialog
+  open={detailsOpen}
+  service={service}
+  onClose={() => setDetailsOpen(false)}
+  onBook={onSelectService}
+/>
     </Card>
   );
 }

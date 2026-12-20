@@ -16,6 +16,9 @@ import {
   CircularProgress,
   Divider,
   Rating,
+  Accordion,
+  AccordionSummary,
+  AccordionDetails,
 } from '@mui/material';
 import RefreshIcon from '@mui/icons-material/Refresh';
 import PersonIcon from '@mui/icons-material/Person';
@@ -23,6 +26,7 @@ import LockOpenIcon from '@mui/icons-material/LockOpen';
 import StarOutlineIcon from '@mui/icons-material/StarOutlined';
 import CancelOutlinedIcon from '@mui/icons-material/CancelOutlined';
 import ReceiptLongIcon from '@mui/icons-material/ReceiptLong';
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import axiosClient from '../../api/axiosClient';
 import RatingModal from '../../components/customer/RatingModal';
 import InvoiceModal from '../../components/InvoiceModal';
@@ -43,6 +47,168 @@ function RecenterOnPartner({ lat, lng }) {
     }
   }, [lat, lng, map]);
   return null;
+}
+
+function getBookingConfiguration(value) {
+  if (!value) return null;
+  if (typeof value === 'object') return value;
+  if (typeof value === 'string') {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+function getItemLabel(item, fallback) {
+  if (typeof item === 'string' || typeof item === 'number') return String(item);
+  return item?.option_name || item?.addon_name || item?.name || item?.title || fallback;
+}
+
+function BookingConfigurationDetails({ configuration }) {
+  if (!configuration) return null;
+
+  const selectedOptions = Array.isArray(configuration.selectedOptions)
+    ? configuration.selectedOptions
+    : [];
+  const selectedAddons = Array.isArray(configuration.selectedAddons)
+    ? configuration.selectedAddons
+    : [];
+  const pricing = configuration.pricing && typeof configuration.pricing === 'object'
+    ? configuration.pricing
+    : null;
+  const hasDetails = selectedOptions.length || selectedAddons.length || pricing;
+
+  if (!hasDetails) return null;
+
+  const money = (value) => {
+    const amount = Number(value);
+    return Number.isFinite(amount) ? `₹${amount.toFixed(2)}` : '—';
+  };
+
+  return (
+    <Accordion
+      disableGutters
+      elevation={0}
+      sx={{
+        mt: 1.25,
+        border: '1px solid',
+        borderColor: 'divider',
+        borderRadius: '10px !important',
+        '&:before': { display: 'none' },
+        overflow: 'hidden',
+      }}
+    >
+      <AccordionSummary
+        expandIcon={<ExpandMoreIcon />}
+        sx={{
+          minHeight: 42,
+          px: { xs: 1.25, sm: 2 },
+          '& .MuiAccordionSummary-content': { my: 0.8 },
+        }}
+      >
+        <Typography sx={{ fontSize: { xs: 11, sm: 13 }, fontWeight: 750 }}>
+          Booking configuration
+          <Typography component="span" sx={{ ml: 0.8, color: 'text.secondary', fontSize: { xs: 9, sm: 11 }, fontWeight: 400 }}>
+            {selectedOptions.length + selectedAddons.length} selected item(s)
+          </Typography>
+        </Typography>
+      </AccordionSummary>
+      <AccordionDetails sx={{ px: { xs: 1.25, sm: 2 }, pt: 0, pb: 1.5 }}>
+        {selectedOptions.length > 0 && (
+          <Box sx={{ mb: selectedAddons.length || pricing ? 1.25 : 0 }}>
+            <Typography sx={{ mb: 0.5, fontSize: { xs: 10, sm: 12 }, fontWeight: 700, color: 'text.secondary' }}>
+              Selected options / packages
+            </Typography>
+            <Stack spacing={0.45}>
+  {selectedOptions.map((item, index) => (
+    <Stack
+      key={item?.optionId || item?.option_id || item?.id || index}
+      direction="row"
+      justifyContent="space-between"
+      spacing={1}
+    >
+      <Typography
+        sx={{
+          fontSize: { xs: 10, sm: 12 },
+          overflowWrap: 'anywhere',
+        }}
+      >
+        {item?.optionName ||
+          item?.option_name ||
+          item?.name ||
+          getItemLabel(item, `Option ${index + 1}`)}
+      </Typography>
+
+      {(item?.priceValue ?? item?.price_value ?? item?.price) != null && (
+        <Typography
+          sx={{
+            fontSize: { xs: 10, sm: 12 },
+            fontWeight: 600,
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {money(item.priceValue ?? item.price_value ?? item.price)}
+        </Typography>
+      )}
+    </Stack>
+  ))}
+</Stack>
+          </Box>
+        )}
+
+        {selectedAddons.length > 0 && (
+          <Box sx={{ mb: pricing ? 1.25 : 0 }}>
+            <Typography sx={{ mb: 0.5, fontSize: { xs: 10, sm: 12 }, fontWeight: 700, color: 'text.secondary' }}>
+              Add-ons
+            </Typography>
+            <Stack spacing={0.45}>
+              {selectedAddons.map((item, index) => (
+                <Stack key={item?.addon_id || item?.id || index} direction="row" justifyContent="space-between" spacing={1}>
+                  <Typography sx={{ fontSize: { xs: 10, sm: 12 }, overflowWrap: 'anywhere' }}>
+                    {getItemLabel(item, `Add-on ${index + 1}`)}
+                  </Typography>
+                  {item?.price != null && (
+                    <Typography sx={{ fontSize: { xs: 10, sm: 12 }, fontWeight: 600, whiteSpace: 'nowrap' }}>
+                      {money(item.price)}
+                    </Typography>
+                  )}
+                </Stack>
+              ))}
+            </Stack>
+          </Box>
+        )}
+
+        {pricing && (
+          <Box sx={{ pt: 1, borderTop: '1px dashed', borderColor: 'divider' }}>
+            <Typography sx={{ mb: 0.6, fontSize: { xs: 10, sm: 12 }, fontWeight: 700, color: 'text.secondary' }}>
+              Price breakdown
+            </Typography>
+            <Stack spacing={0.4}>
+              {[
+                ['Base price', pricing.base_price],
+                ['Options', pricing.options_total],
+                ['Add-ons', pricing.addons_total],
+              ].filter(([, value]) => value != null).map(([label, value]) => (
+                <Stack key={label} direction="row" justifyContent="space-between">
+                  <Typography sx={{ fontSize: { xs: 10, sm: 12 }, color: 'text.secondary' }}>{label}</Typography>
+                  <Typography sx={{ fontSize: { xs: 10, sm: 12 } }}>{money(value)}</Typography>
+                </Stack>
+              ))}
+              {pricing.gross_amount != null && (
+                <Stack direction="row" justifyContent="space-between" sx={{ pt: 0.5, mt: 0.3, borderTop: '1px solid', borderColor: 'divider' }}>
+                  <Typography sx={{ fontSize: { xs: 10, sm: 12 }, fontWeight: 750 }}>Booking total</Typography>
+                  <Typography sx={{ fontSize: { xs: 10, sm: 12 }, fontWeight: 800, color: 'primary.main' }}>{money(pricing.gross_amount)}</Typography>
+                </Stack>
+              )}
+            </Stack>
+          </Box>
+        )}
+      </AccordionDetails>
+    </Accordion>
+  );
 }
 
 const STATUS_COLOR = {
@@ -182,6 +348,7 @@ export default function MyBookingsPage() {
         <Stack spacing={{ xs: 1.25, sm: 2.5 }}>
           {bookings.map((booking) => {
             const qty = Number(booking.quantity) || 1;
+            const bookingConfiguration = getBookingConfiguration(booking.booking_configuration);
             const isActiveJob = !['COMPLETED', 'CANCELLED'].includes(booking.status);
             const canCancel = ['PENDING_ASSIGNMENT', 'ASSIGNED'].includes(booking.status);
             const isCompleted = booking.status === 'COMPLETED';
@@ -251,6 +418,8 @@ export default function MyBookingsPage() {
                     </Typography>
                   </Stack>
                 </Stack>
+
+                <BookingConfigurationDetails configuration={bookingConfiguration} />
 
                 <Divider sx={{ my: { xs: 1, sm: 2 } }} />
 

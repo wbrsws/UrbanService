@@ -32,11 +32,53 @@ const COLORS = {
   muted: '#64748B',
 };
 
+const matchesServiceSection = (service, section) => {
+  if (section === 'HOME') return true;
+
+  const searchText = `
+    ${service.category || ''}
+    ${service.title || ''}
+    ${service.description || ''}
+  `.toLowerCase();
+
+  const cleaningKeywords =
+    /\b(clean|cleaning|housekeeping|bathroom|sofa|deep clean)\b/i;
+
+  const servicingKeywords =
+    /\b(service|servicing|repair|electrical|electrician|plumb|ac|air condition|appliance|carpenter)\b/i;
+
+  const salonKeywords =
+    /\b(salon|beauty|hair|makeup|groom|spa|facial|barber)\b/i;
+
+  if (section === 'CLEANING') {
+    return cleaningKeywords.test(searchText);
+  }
+
+  if (section === 'SERVICING') {
+    return servicingKeywords.test(searchText);
+  }
+
+  if (section === 'SALON') {
+    return salonKeywords.test(searchText);
+  }
+
+  if (section === 'OTHER') {
+    return (
+      !cleaningKeywords.test(searchText) &&
+      !servicingKeywords.test(searchText) &&
+      !salonKeywords.test(searchText)
+    );
+  }
+
+  return true;
+};
+
 export default function HomePage({
   user,
   initialService,
   onClearInitialService,
   onRequireLogin,
+  serviceSection = 'HOME',
 }) {
   const {
     zone,
@@ -52,6 +94,11 @@ export default function HomePage({
   const [searchInput, setSearchInput] = useState('');
   const [appliedSearch, setAppliedSearch] = useState('');
   const [selectedService, setSelectedService] = useState(null);
+
+  useEffect(() => {
+  setSelectedCategory('ALL');
+}, [serviceSection]);
+
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -106,22 +153,38 @@ export default function HomePage({
     return ['ALL', ...unique];
   }, [services]);
 
-  const filteredServices = useMemo(() => {
-    const query = searchInput.trim().toLowerCase() || appliedSearch;
+const filteredServices = useMemo(() => {
+  const query = searchInput.trim().toLowerCase() || appliedSearch;
 
-    return services.filter((s) => {
-      const matchesCategory =
-        selectedCategory === 'ALL' || s.category === selectedCategory;
+  return services.filter((s) => {
+    const matchesCategory =
+      selectedCategory === 'ALL' ||
+      s.category === selectedCategory;
 
-      if (!matchesCategory) return false;
-      if (!query) return true;
+    const matchesSection =
+      matchesServiceSection(s, serviceSection);
 
-      const haystack = `${s.title || ''} ${s.category || ''} ${
-        s.description || ''
-      }`.toLowerCase();
-      return haystack.includes(query);
-    });
-  }, [services, selectedCategory, searchInput, appliedSearch]);
+    if (!matchesCategory || !matchesSection) {
+      return false;
+    }
+
+    if (!query) return true;
+
+    const haystack = `
+      ${s.title || ''}
+      ${s.category || ''}
+      ${s.description || ''}
+    `.toLowerCase();
+
+    return haystack.includes(query);
+  });
+}, [
+  services,
+  selectedCategory,
+  serviceSection,
+  searchInput,
+  appliedSearch,
+]);
 
   return (
     <Container
@@ -354,6 +417,10 @@ export default function HomePage({
               px: { xs: 1.5, sm: 0 },
               borderBottom: 1,
               borderColor: COLORS.border,
+              display: {
+                        xs: 'none',
+                        md: 'block',
+                      },
             }}
           >
             <Tabs
@@ -431,14 +498,14 @@ export default function HomePage({
               spacing={{ xs: 1.2, sm: 2.5 }}
               sx={{ alignItems: 'stretch' }}
             >
-              {filteredServices.map((service) => (
-                <Grid size={{ xs: 6, sm: 6, md: 4 }} key={service.id}>
-                  <ServiceCard
-                    service={service}
-                    onSelectService={handleSelectService}
-                  />
-                </Grid>
-              ))}
+{filteredServices.map((service) => (
+  <Grid size={{ xs: 6, sm: 6, md: 4 }} key={service.id}>
+    <ServiceCard
+      service={service}
+      onSelectService={handleSelectService}
+    />
+  </Grid>
+))}
             </Grid>
           )}
         </>

@@ -17,6 +17,10 @@ import {
 } from '@mui/material';
 import EditIcon from '@mui/icons-material/Edit';
 
+import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
+import VisibilityOutlinedIcon from '@mui/icons-material/VisibilityOutlined';
+import ServiceConfigurationDialog from './ServiceConfigurationDialog';
+
 export default function ZoneServicesTab({
   zones,
   services,
@@ -39,6 +43,8 @@ export default function ZoneServicesTab({
 }) {
   const [page, setPage] = useState(0);
   const [rowsPerPage, setRowsPerPage] = useState(5);
+  const [configService, setConfigService] = useState(null);
+  const [previewService, setPreviewService] = useState(null);
 
   const selectedZone = useMemo(
     () => zones.find((zone) => String(zone.id) === String(srvZoneId)),
@@ -230,30 +236,45 @@ export default function ZoneServicesTab({
                       />
                     </TableCell>
                     <TableCell align="right">
-                      <Stack
-                        direction="row"
-                        spacing={1}
-                        justifyContent="flex-end"
-                        flexWrap="wrap"
-                      >
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          startIcon={<EditIcon />}
-                          onClick={() => openEditService(service)}
-                        >
-                          Edit
-                        </Button>
-                        <Button
-                          size="small"
-                          variant="outlined"
-                          color={isActive ? 'warning' : 'success'}
-                          onClick={() => handleToggleServiceActive(service)}
-                        >
-                          {isActive ? 'Disable' : 'Enable'}
-                        </Button>
-                      </Stack>
-                    </TableCell>
+  <Stack
+    direction="row"
+    spacing={0.75}
+    justifyContent="flex-end"
+    flexWrap="wrap"
+  >
+    <Button
+      size="small"
+      variant="outlined"
+      startIcon={<EditIcon />}
+      onClick={() => openEditService(service)}
+    >
+      Edit
+    </Button>
+
+    <Button
+      size="small"
+      variant="contained"
+      startIcon={<SettingsOutlinedIcon />}
+      onClick={() => setConfigService(service)}
+      sx={{
+        bgcolor: '#4338CA',
+        textTransform: 'none',
+        '&:hover': { bgcolor: '#3730A3' },
+      }}
+    >
+      Configure
+    </Button>
+
+    <Button
+      size="small"
+      variant="outlined"
+      color={isActive ? 'warning' : 'success'}
+      onClick={() => handleToggleServiceActive(service)}
+    >
+      {isActive ? 'Disable' : 'Enable'}
+    </Button>
+  </Stack>
+</TableCell>
                   </TableRow>
                 );
               })}
@@ -286,6 +307,13 @@ export default function ZoneServicesTab({
           rowsPerPageOptions={[5, 10, 25, 50]}
         />
       </Paper>
+      {configService && (
+  <ServiceConfigurationDialog
+    open={Boolean(configService)}
+    service={configService}
+    onClose={() => setConfigService(null)}
+  />
+)}
     </Stack>
   );
 }

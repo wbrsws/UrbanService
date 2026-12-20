@@ -337,7 +337,7 @@ function PartnerMobileNavigation() {
 
               borderRadius: 2,
 
-              color: selected ? '#6b6b6b' : '#464444',
+              color: selected ? '#949191' : '#fafafa',
               bgcolor: selected
                       ? 'rgba(205, 189, 241, 0.03)'
                       : 'transparent',
