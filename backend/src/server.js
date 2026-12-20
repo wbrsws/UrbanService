@@ -74,6 +74,7 @@ app.use('/api/services', serviceRoutes);
 app.use('/api/partners', partnerRoutes);
 app.use('/api/bookings', bookingRoutes);
 app.use('/api/admin', adminRoutes);
+console.log('[SERVER] Admin routes mounted at /api/admin');
 app.use('/api/reviews', reviewRoutes);
 
 // 404 fallback

@@ -8,6 +8,7 @@ import BookingsTrackingTab from './tabs/BookingsTrackingTab';
 import CashSettlementModal from './CashSettlementModal';
 import TaxManagementTab from './tabs/TaxManagementTab';
 import ZonalAdminsTab from './tabs/ZonalAdminsTab';
+import MediaGalleryTab from './tabs/MediaGalleryTab';
 import {
   Container,
   Typography,
@@ -334,6 +335,7 @@ export default function AdminDashboardPage({ currentUser }) {
       ? [
           { key: 'tax', label: 'TAX MANAGEMENT' },
           { key: 'zonal_admins', label: 'ZONAL ADMINS' },
+          { key: 'media_gallery', label: 'MEDIA GALLERY' },
         ]
       : []),
   ];
@@ -539,10 +541,9 @@ export default function AdminDashboardPage({ currentUser }) {
 
       {isSuperAdmin && activeTabKey === 'tax' && <TaxManagementTab />}
 
-      {isSuperAdmin && activeTabKey === 'zonal_admins' && (
-        <ZonalAdminsTab zones={zones} />
-      )}
-
+      {isSuperAdmin && activeTabKey === 'zonal_admins' && (<ZonalAdminsTab zones={zones} /> )}
+      
+      {isSuperAdmin && activeTabKey === 'media_gallery' && (  <MediaGalleryTab />)}
       <Dialog
         open={Boolean(archivingZone)}
         onClose={() => !archiving && setArchivingZone(null)}

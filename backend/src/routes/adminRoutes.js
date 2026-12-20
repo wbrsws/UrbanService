@@ -35,6 +35,19 @@ import {
   deleteZonalAdmin,
 } from '../controllers/zonalAdminController.js';
 
+import {
+  getMediaGalleries,
+  createMediaGallery,
+  updateMediaGallery,
+  deleteMediaGallery,
+  getGalleryMedia,
+  uploadGalleryMedia,
+  updateMediaAsset,
+  deleteMediaAsset,
+} from '../controllers/mediaGalleryController.js';
+
+import { uploadMedia } from '../middleware/mediaUpload.js';
+
 import { requireAuth } from '../middleware/authMiddleware.js';
 
 const router = Router();
@@ -107,4 +120,47 @@ router.patch('/partners/:id', requireSuperAdmin, updatePartnerProfile);
 router.get('/tax-report', requireSuperAdmin, getAdminTaxReport);
 router.patch('/payouts/:payoutId', requireSuperAdmin, processPayoutAdmin);
 
+
+// Media Gallery: Super Admin only
+router.get('/media/galleries', requireSuperAdmin, getMediaGalleries);
+
+router.post('/media/galleries', requireSuperAdmin, createMediaGallery);
+
+router.patch(
+  '/media/galleries/:galleryId',
+  requireSuperAdmin,
+  updateMediaGallery
+);
+
+router.delete(
+  '/media/galleries/:galleryId',
+  requireSuperAdmin,
+  deleteMediaGallery
+);
+
+router.get(
+  '/media/galleries/:galleryId/assets',
+  requireSuperAdmin,
+  getGalleryMedia
+);
+
+router.post(
+  '/media/galleries/:galleryId/assets',
+  requireSuperAdmin,
+  uploadMedia.array('files', 20),
+  uploadGalleryMedia
+);
+
+router.patch(
+  '/media/assets/:mediaId',
+  requireSuperAdmin,
+  updateMediaAsset
+);
+
+router.delete(
+  '/media/assets/:mediaId',
+  requireSuperAdmin,
+  deleteMediaAsset
+);
+console.log('[ADMIN ROUTES] Media Gallery routes registered');
 export default router;
