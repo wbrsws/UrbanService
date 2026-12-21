@@ -829,7 +829,7 @@ export default function PartnerDashboard({ partnerId = 1 }) {
         letterSpacing: 0.8,
       }}
     >
-      URBANSERVICE PARTNER
+      URBANEX PARTNER
     </Typography>
 
     <Typography
@@ -1795,7 +1795,7 @@ export default function PartnerDashboard({ partnerId = 1 }) {
               mb: 1.5,
             }}
           >
-            Partner's Wallet
+            Settlement Wallet
           </Typography>
 
           <EarningsSummary

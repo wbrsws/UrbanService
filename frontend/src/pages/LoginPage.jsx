@@ -341,7 +341,7 @@ export default function LoginPage({
               fontSize: { xs: '1.7rem', sm: '2rem' },
             }}
           >
-            UrbanService
+            UrbaneX
           </Typography>
           <Typography variant="body2" sx={{ color: '#64748b', mt: 0.75 }}>
             Reliable services. Right where you need them.
@@ -373,9 +373,9 @@ export default function LoginPage({
             </Typography>
             <Typography variant="body2" sx={{ color: '#64748b', mt: 0.75 }}>
               {tab === 1
-                ? 'Join UrbanService as a customer or service partner.'
+                ? 'Join UrbaneX as a customer or service partner.'
                 : authMode === 'LOGIN'
-                  ? 'Sign in to continue to your UrbanService account.'
+                  ? 'Sign in to continue to your UrbaneX account.'
                   : authMode === 'FORGOT_REQUEST'
                     ? 'We will send a reset code to your registered contact.'
                     : 'Enter the reset code and choose a new password.'}
@@ -658,7 +658,7 @@ export default function LoginPage({
           variant="caption"
           sx={{ display: 'block', textAlign: 'center', color: '#94a3b8', mt: 2.5, px: 1 }}
         >
-          By continuing, you agree to use UrbanService responsibly.
+          By continuing, you agree to use UrbaneX responsibly.
         </Typography>
        </Container>
     </Box>

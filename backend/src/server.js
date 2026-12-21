@@ -42,7 +42,14 @@ const corsOptions = {
 };
 
 // Security middleware
-app.use(helmet());
+app.use(
+  helmet({
+    crossOriginResourcePolicy: {
+      policy: 'cross-origin',
+    },
+    crossOriginEmbedderPolicy: false,
+  })
+);
 
 // CORS must run before API routes and error handling
 app.use(cors(corsOptions));

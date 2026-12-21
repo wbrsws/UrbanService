@@ -141,7 +141,7 @@ export default function Footer() {
       letterSpacing: -0.5,
     }}
   >
-    Urbanez
+    UrbaneX
   </Typography>
 </Box>
 
@@ -217,7 +217,7 @@ export default function Footer() {
                 </Typography>
               </Link>
 
-              <Link href="mailto:support@urbanservice.in" sx={contactSx}>
+              <Link href="mailto:support@urbanex.in" sx={contactSx}>
                 <EmailOutlinedIcon
                   sx={{ color: COLORS.accent, fontSize: 18, flexShrink: 0 }}
                 />
@@ -229,7 +229,7 @@ export default function Footer() {
                     lineHeight: 1.45,
                   }}
                 >
-                  support@urbanservice.in
+                  support@urbanex.in
                 </Typography>
               </Link>
             </Stack>
@@ -259,7 +259,7 @@ export default function Footer() {
               lineHeight: 1.7,
             }}
           >
-            © {new Date().getFullYear()} Urbanez. All rights reserved. Quality and Trusted Service.
+            © {new Date().getFullYear()} UrbaneX. All rights reserved. Quality and Trusted Service.
           </Typography>
 
           {/*<Typography

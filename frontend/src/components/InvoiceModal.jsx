@@ -54,7 +54,7 @@ export default function InvoiceModal({ open, bookingId, onClose }) {
         <head>
           <meta charset="utf-8" />
           <meta name="viewport" content="width=device-width, initial-scale=1" />
-          <title>${activeInvoice?.invoice_number || 'UrbanService Invoice'}</title>
+          <title>${activeInvoice?.invoice_number || 'UrbaneX Invoice'}</title>
         </head>
         <body><main id="print-root"></main></body>
       </html>`);
@@ -395,8 +395,8 @@ export default function InvoiceModal({ open, bookingId, onClose }) {
                 <Typography variant="body2">
                   {isCommissionDoc ||
                   activeInvoice.issuer_type === 'PLATFORM'
-                    ? 'UrbanService Platform'
-                    : `${booking.partner_name || 'Service Partner'} (Unregistered Supplier via UrbanService)`}
+                    ? 'UrbaneX Platform'
+                    : `${booking.partner_name || 'Service Partner'} (Unregistered Supplier via UrbaneX)`}
                 </Typography>
 
                 <Typography

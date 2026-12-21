@@ -143,6 +143,8 @@ export default function ServiceDetailsDialog({
   const [quantity, setQuantity] = useState(1);
   const [selectionError, setSelectionError] = useState('');
 
+  
+
   useEffect(() => {
     if (!open) return;
     const initial = {};
@@ -220,6 +222,7 @@ export default function ServiceDetailsDialog({
   );
   const estimatedDuration = Math.max(0, Number(service.duration_mins || 0) + durationAdjustment);
 
+  
   const validateSelections = () => {
     for (const group of optionGroups) {
       const count = getGroupSelections(group).length;
@@ -281,26 +284,104 @@ export default function ServiceDetailsDialog({
     onClose?.();
   };
 
-  const renderList = (rows, color = COLORS.green) => rows.length ? (
-    <Stack spacing={1}>
+
+const renderList = (rows, color = COLORS.green) => {
+  if (!rows?.length) return null;
+
+  return (
+    <Stack spacing={1.2} sx={{ mt: 1 }}>
       {rows.map((row, index) => {
-        const label = textOf(row);
-        if (!label) return null;
-        return <Box key={row?.id ?? index} sx={{ display: 'flex', alignItems: 'flex-start', gap: 1 }}>
-          <CheckCircleRoundedIcon sx={{ fontSize: 18, color, mt: 0.15, flexShrink: 0 }} />
-          <Box>
-            <Typography fontSize={13} color={COLORS.text}>{label}</Typography>
-            {row?.title && row?.description && <Typography fontSize={12} color={COLORS.muted}>{row.description}</Typography>}
+        const heading =
+          typeof row === 'string'
+            ? row
+            : row?.title || row?.name || row?.label || '';
+
+        const description =
+          typeof row === 'string'
+            ? ''
+            : row?.description || '';
+
+        if (!heading) return null;
+
+        return (
+          <Box
+            key={row?.id ?? index}
+            sx={{
+              display: 'flex',
+              alignItems: 'flex-start',
+              gap: 1,
+            }}
+          >
+            <CheckCircleRoundedIcon
+              sx={{
+                fontSize: 16,
+                color,
+                mt: 0.25,
+                flexShrink: 0,
+              }}
+            />
+
+            <Box sx={{ minWidth: 0 }}>
+              {/* Bold heading */}
+              <Typography
+                sx={{
+                  fontSize: 12,
+                  fontWeight: 600,
+                  color: COLORS.text,
+                  lineHeight: 1.4,
+                }}
+              >
+                {heading}
+              </Typography>
+
+              {/* Small description */}
+              {description && (
+                <Typography
+                  sx={{
+                    fontSize: 10,
+                    fontWeight: 400,
+                    color: COLORS.muted,
+                    lineHeight: 1.4,
+                    mt: 0.2,
+                  }}
+                >
+                  {description}
+                </Typography>
+              )}
+            </Box>
           </Box>
-        </Box>;
+        );
       })}
     </Stack>
-  ) : null;
+  );
+};
 
-  const sectionTitle = (title, subtitle) => <Box sx={{ mb: 1.6 }}>
-    <Typography fontWeight={850} fontSize={16} color={COLORS.text}>{title}</Typography>
-    {subtitle && <Typography fontSize={11} color={COLORS.muted} mt={0.4}>{subtitle}</Typography>}
-  </Box>;
+
+ const sectionTitle = (title, subtitle) => (
+  <Box sx={{ mb: 2 }}>
+    <Typography
+      variant="subtitle1"
+      sx={{
+        fontWeight: 700,
+        fontSize: 15,
+        color: COLORS.text,
+      }}
+    >
+      {title}
+    </Typography>
+
+    <Typography
+      sx={{
+        fontSize: 10,
+        fontWeight: 400,
+        color: 'text.secondary',
+        mt: 0.25,
+      }}
+    >
+      {subtitle}
+    </Typography>
+  </Box>
+);
 
   const infoFor = (type) => information.filter((row) => row.section_type === type);
   const mediaUrl = (media) => typeof media === 'string' ? media : media?.media_url || media?.url;
@@ -311,7 +392,31 @@ export default function ServiceDetailsDialog({
       sx={{ '& .MuiDialog-paper': { borderRadius: { xs: 0, sm: 3.5 }, m: { xs: 0, sm: 2 }, width: { xs: '100%', sm: 'calc(100% - 64px)' }, maxHeight: { xs: '100%', sm: '92vh' }, overflow: 'hidden', bgcolor: '#fff', display: 'flex', flexDirection: 'column' } }}>
       <DialogTitle sx={{ px: { xs: 2, sm: 3 }, py: 1.7, bgcolor: '#1D2731', color: '#fff', flexShrink: 0 }}>
         <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <Box><Typography fontWeight={850} fontSize={16}>Service Details</Typography><Typography fontSize={11} color="#CBD5E1">Explore before you book</Typography></Box>
+          <Box sx={{ display: 'flex', flexDirection: 'column', gap: 0.3 }}>
+  <Typography
+    component="h2"
+    sx={{
+      fontSize: 16,
+      fontWeight: 700,
+      color: '#FFFFFF',
+      lineHeight: 1.3,
+    }}
+  >
+    Service Details
+  </Typography>
+
+  <Typography
+    component="p"
+    sx={{
+      fontSize: 10,
+      fontWeight: 400,
+      color: '#CBD5E1',
+      lineHeight: 1.4,
+    }}
+  >
+    Explore before you book
+  </Typography>
+</Box>
           <IconButton onClick={onClose} sx={{ color: '#fff' }}><CloseRoundedIcon /></IconButton>
         </Box>
       </DialogTitle>
@@ -376,8 +481,31 @@ export default function ServiceDetailsDialog({
                     {group.options.map((option) => {
                       const checked = chosen.includes(idOf(option));
                       const label = <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, width: '100%', alignItems: 'center' }}>
-                        <Box sx={{ minWidth: 0 }}><Typography fontSize={13} fontWeight={700}>{option.option_name}</Typography>
-                          {option.description && <Typography fontSize={11} color={COLORS.muted}>{option.description}</Typography>}
+                        <Box sx={{ minWidth: 0 }}>
+                          <Typography
+                            sx={{
+                              fontSize: 14,
+                              fontWeight: 700,
+                              color: COLORS.text,
+                              lineHeight: 1.4,
+                            }}
+                          >
+                            {option.option_name}
+                          </Typography>
+
+                          {option.description && (
+                            <Typography
+                              sx={{
+                                fontSize: 10,
+                                fontWeight: 400,
+                                color: COLORS.muted,
+                                lineHeight: 1.3,
+                                mt: 0.2,
+                              }}
+                            >
+                              {option.description}
+                            </Typography>
+                          )}
                         </Box>
                         <Typography fontSize={12} fontWeight={800} color={COLORS.primary} whiteSpace="nowrap">
                           {group.pricing_mode === 'NONE' ? 'Included' : group.pricing_mode === 'BASE_PRICE' ? money(option.price_value) : `${Number(option.price_value) >= 0 ? '+' : ''}${money(option.price_value)}`}
@@ -390,25 +518,14 @@ export default function ServiceDetailsDialog({
                         label={label} />;
                     })}
                   </Stack>
-                  <Typography fontSize={10} color={COLORS.muted} mt={0.7}>
-                    {group.is_required ? 'Required' : 'Optional'} · Minimum {min} · Maximum {max} · {chosen.length} selected
-                  </Typography>
+                  
                 </Box>;
               })}
             </Stack> : <Box sx={{ p: 2, bgcolor: COLORS.soft, borderRadius: 2 }}><Typography fontWeight={800}>Standard Service</Typography><Typography fontSize={21} fontWeight={900} color={COLORS.primary} mt={0.5}>{money(service.base_price)}</Typography><Typography fontSize={11} color={COLORS.muted}>No additional options have been configured.</Typography></Box>}
           </Card>
 
-          {infoFor('INCLUSION').length > 0 && <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: `1px solid ${COLORS.border}` }}>{sectionTitle("What's Included")}{renderList(infoFor('INCLUSION'))}</Card>}
-          {infoFor('EXCLUSION').length > 0 && <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: `1px solid ${COLORS.border}` }}>{sectionTitle('Not Included')}{renderList(infoFor('EXCLUSION'), '#D97706')}</Card>}
-          {infoFor('CUSTOMER_RESPONSIBILITY').length > 0 && <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: `1px solid ${COLORS.border}` }}>{sectionTitle('Your Responsibilities')}{renderList(infoFor('CUSTOMER_RESPONSIBILITY'), '#D97706')}</Card>}
-          {infoFor('PROVIDER_RESPONSIBILITY').length > 0 && <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: `1px solid ${COLORS.border}` }}>{sectionTitle('Provider Responsibilities')}{renderList(infoFor('PROVIDER_RESPONSIBILITY'))}</Card>}
-          {infoFor('GUARANTEE').length > 0 && <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: '1px solid #A7F3D0', bgcolor: '#ECFDF5' }}><Stack direction="row" spacing={1.2}><ShieldRoundedIcon sx={{ color: '#047857', fontSize: 27 }} /><Box>{sectionTitle('Service Guarantee')}{renderList(infoFor('GUARANTEE'), '#047857')}</Box></Stack></Card>}
-          {infoFor('WARRANTY').length > 0 && <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: `1px solid ${COLORS.border}` }}>{sectionTitle('Warranty')}{renderList(infoFor('WARRANTY'))}</Card>}
-          {infoFor('CANCELLATION_POLICY').length > 0 && <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: `1px solid ${COLORS.border}` }}>{sectionTitle('Cancellation Policy')}{renderList(infoFor('CANCELLATION_POLICY'))}</Card>}
-          {infoFor('PREPARATION').length > 0 && <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: `1px solid ${COLORS.border}` }}>{sectionTitle('Preparation Instructions')}{renderList(infoFor('PREPARATION'))}</Card>}
-
-          {addons.length > 0 && <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: `1px solid ${COLORS.border}` }}>
-            {sectionTitle('Customize Your Service', 'Add optional services to your booking.')}
+              {addons.length > 0 && <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: `1px solid ${COLORS.border}` }}>
+            {sectionTitle('Add-on', 'Add optional services to your booking.')}
             {addons.map((addon) => <Box key={addon.id} sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', borderBottom: `1px solid ${COLORS.border}`, py: 1, gap: 1 }}>
               <FormControlLabel sx={{ flex: 1, mr: 0 }} control={<Checkbox size="small" checked={selectedAddons.includes(idOf(addon))} onChange={() => toggleAddon(addon)} />}
                 label={<Box><Typography fontSize={12} fontWeight={750}>{addon.addon_name || addon.name}</Typography>{addon.description && <Typography fontSize={10} color={COLORS.muted}>{addon.description}</Typography>}</Box>} />
@@ -416,9 +533,20 @@ export default function ServiceDetailsDialog({
             </Box>)}
           </Card>}
 
+          {infoFor('INCLUSION').length > 0 && <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: `1px solid ${COLORS.border}` }}>{sectionTitle("What's Included")}{renderList(infoFor('INCLUSION'))}</Card>}
+          {infoFor('EXCLUSION').length > 0 && <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: `1px solid ${COLORS.border}` }}>{sectionTitle('Not Included')}{renderList(infoFor('EXCLUSION'), '#d91f06ff')}</Card>}
+          {infoFor('CUSTOMER_RESPONSIBILITY').length > 0 && <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: `1px solid ${COLORS.border}` }}>{sectionTitle('Your Responsibilities')}{renderList(infoFor('CUSTOMER_RESPONSIBILITY'), '#5a025aff')}</Card>}
+          {infoFor('PROVIDER_RESPONSIBILITY').length > 0 && <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: `1px solid ${COLORS.border}` }}>{sectionTitle('Provider Responsibilities')}{renderList(infoFor('PROVIDER_RESPONSIBILITY'))}</Card>}
+          {infoFor('GUARANTEE').length > 0 && <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: '1px solid #A7F3D0', bgcolor: '#ECFDF5' }}><Stack direction="row" spacing={1.2}><ShieldRoundedIcon sx={{ color: '#047857', fontSize: 27 }} /><Box>{sectionTitle('Service Guarantee')}{renderList(infoFor('GUARANTEE'), '#047857')}</Box></Stack></Card>}
+          {infoFor('WARRANTY').length > 0 && <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: `1px solid ${COLORS.border}` }}>{sectionTitle('Warranty')}{renderList(infoFor('WARRANTY'))}</Card>}
+          {infoFor('CANCELLATION_POLICY').length > 0 && <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: `1px solid ${COLORS.border}` }}>{sectionTitle('Cancellation Policy')}{renderList(infoFor('CANCELLATION_POLICY'))}</Card>}
+          {infoFor('PREPARATION').length > 0 && <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: `1px solid ${COLORS.border}` }}>{sectionTitle('Preparation Instructions')}{renderList(infoFor('PREPARATION'))}</Card>}
+
+          
+
           <Card elevation={0} sx={{ p: 2.5, mb: 2.5, borderRadius: 2.5, border: `1px solid ${COLORS.border}` }}>
             <Box sx={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 1 }}>
-              <Box><Typography fontWeight={850}>Service Quantity</Typography><Typography fontSize={11} color={COLORS.muted}>Number of service units</Typography></Box>
+              <Box><Typography fontWeight={850}>Service Quantity</Typography>{/*<Typography fontSize={11} color={COLORS.muted}>Number of service units</Typography>*/}</Box>
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1.5 }}>
                 <IconButton size="small" disabled={quantity <= 1} onClick={() => setQuantity((q) => Math.max(1, q - 1))} sx={{ border: `1px solid ${COLORS.border}` }}><RemoveRoundedIcon /></IconButton>
                 <Typography fontWeight={850}>{quantity}</Typography>
@@ -428,7 +556,7 @@ export default function ServiceDetailsDialog({
           </Card>
 
           {faqs.length > 0 && <Card elevation={0} sx={{ p: { xs: 1.5, sm: 2.5 }, mb: 2.5, borderRadius: 2.5, border: `1px solid ${COLORS.border}` }}>
-            {sectionTitle('Frequently Asked Questions', 'Answers to common customer questions.')}
+            {sectionTitle('FAQ', 'Frequently Asked Questions' )}
             {faqs.map((faq, index) => <Accordion key={faq.id || index} disableGutters elevation={0} sx={{ '&:before': { display: 'none' }, borderBottom: `1px solid ${COLORS.border}` }}>
               <AccordionSummary expandIcon={<ExpandMoreRoundedIcon />} sx={{ px: 0 }}><Typography fontSize={12} fontWeight={750}>{faq.question}</Typography></AccordionSummary>
               <AccordionDetails sx={{ px: 0 }}><Typography fontSize={12} color={COLORS.muted} lineHeight={1.7}>{faq.answer}</Typography></AccordionDetails>
@@ -457,8 +585,8 @@ export default function ServiceDetailsDialog({
               <Box sx={{ display: 'flex', justifyContent: 'space-between' }}><Typography fontSize={12} color={COLORS.muted}>Quantity</Typography><Typography fontSize={12} fontWeight={700}>× {quantity}</Typography></Box>
             </Stack>
             <Divider sx={{ my: 1.5 }} />
-            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><Typography fontWeight={850}>Estimated Total</Typography><Typography fontWeight={900} fontSize={22} color={COLORS.primary}>{money(totalPrice)}</Typography></Box>
-            <Typography fontSize={10} color={COLORS.muted} mt={1}>Final charges, applicable taxes and other fees will be confirmed at checkout.</Typography>
+            <Box sx={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}><Typography fontWeight={850}>Total (Inclusive GST)</Typography><Typography fontWeight={900} fontSize={22} color={COLORS.primary}>{money(totalPrice)}</Typography></Box>
+            {/*}<Typography fontSize={10} color={COLORS.muted} mt={1}>Final charges, applicable taxes and other fees will be confirmed at checkout.</Typography>*/}
           </Card>
           {selectionError && <Typography role="alert" color="error" fontSize={12} sx={{ mt: 1 }}>{selectionError}</Typography>}
           </>}
@@ -466,7 +594,7 @@ export default function ServiceDetailsDialog({
       </DialogContent>
 
       {!detailsLoading && <DialogActions sx={{ flexShrink: 0, display: 'flex', justifyContent: 'space-between', alignItems: 'center', px: { xs: 2, sm: 3 }, py: 1.5, gap: 1.5, bgcolor: '#fff', borderTop: `1px solid ${COLORS.border}`, boxShadow: '0 -4px 16px rgba(15,23,42,0.06)', pb: { xs: 'calc(env(safe-area-inset-bottom, 0px) + 12px)', sm: 1.5 } }}>
-        <Box sx={{ minWidth: 0 }}><Typography fontSize={10} color={COLORS.muted}>Estimated Total</Typography><Typography fontWeight={900} fontSize={{ xs: 17, sm: 21 }} color={COLORS.primary} sx={{ whiteSpace: 'nowrap' }}>{money(totalPrice)}</Typography></Box>
+        <Box sx={{ minWidth: 0 }}><Typography fontSize={10} color={COLORS.muted}>Total {money(totalPrice)}</Typography>{/*<Typography fontWeight={900} fontSize={{ xs: 17, sm: 21 }} color={COLORS.primary} sx={{ whiteSpace: 'nowrap' }}>{money(totalPrice)}</Typography>*/}</Box>
         <Button variant="contained" onClick={handleBook} sx={{ minHeight: 46, flex: 1, maxWidth: 340, borderRadius: 2, bgcolor: COLORS.primary, fontWeight: 850, fontSize: 12, textTransform: 'none', boxShadow: 'none', '&:hover': { bgcolor: COLORS.primaryDark, boxShadow: 'none' } }}>Continue to Booking</Button>
       </DialogActions>}
     </Dialog>

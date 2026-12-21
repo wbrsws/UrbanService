@@ -37,6 +37,9 @@ import CalendarTodayIcon from '@mui/icons-material/CalendarToday';
 import PaymentsIcon from '@mui/icons-material/Payments';
 import SettingsOutlinedIcon from '@mui/icons-material/SettingsOutlined';
 import AssignmentOutlinedIcon from '@mui/icons-material/AssignmentOutlined';
+import PhoneOutlinedIcon from '@mui/icons-material/PhoneOutlined';
+import EmailOutlinedIcon from '@mui/icons-material/EmailOutlined';
+import SupportAgentRoundedIcon from '@mui/icons-material/SupportAgentRounded';
 
 import { useLocation } from '../../context/LocationContext';
 //import InstallAppButton from '../AppButton/InstallAppButton';
@@ -96,7 +99,7 @@ export default function Navbar({
       items: [
         {
           label: 'Current Booking',
-          description: 'Manage assigned service requests',
+          description: 'See current assigned service requests',
           target: 'partner-jobs',
         },
         {
@@ -125,12 +128,12 @@ export default function Navbar({
     },
     {
       id: 'earnings',
-      label: 'EARNINGS & PAYMENTS',
+      label: 'SETTLEMENT',
       icon: <PaymentsIcon />,
       items: [
         {
-          label: 'Partner Wallet',
-          description: 'View earnings and transactions',
+          label: 'Settlement Wallet',
+          description: 'View transactions',
           target: 'partner-earnings',
         },
       ],
@@ -142,7 +145,7 @@ export default function Navbar({
       items: [
         {
           label: 'My Profile',
-          description: 'Manage your partner information',
+          description: 'Manage your information',
           target: 'partner-account',
         },
       ],
@@ -385,7 +388,7 @@ export default function Navbar({
               fontWeight={800}
               sx={{ letterSpacing: '-0.4px' }}
             >
-              UrbanService
+              UrbaneX
             </Typography>
 
             <IconButton
@@ -889,18 +892,91 @@ export default function Navbar({
 
         {/* Fixed bottom area */}
 
-        {isCustomerOrGuest &&
-          activeView === 'HOME' && (
-            <Box
-              sx={{
-                px: 2,
-                pb: 2,
-                flexShrink: 0,
-              }}
-            >
-             
-            </Box>
-          )}
+        
+{/* CUSTOMER / PARTNER SUPPORT */}
+{(isCustomerOrGuest || isPartner) && (
+  <>
+    <Divider sx={{ borderColor: '#E8EAF0' }} />
+
+    <Box
+      sx={{
+        px: 2,
+        pt: 1.8,
+        pb: 2,
+        flexShrink: 0,
+        bgcolor: '#1D2731',
+        color: '#FFFFFF',
+      }}
+    >
+      <Box
+        sx={{
+          display: 'flex',
+          alignItems: 'center',
+          gap: 1,
+          mb: 1.3,
+        }}
+      >
+        <SupportAgentRoundedIcon
+          sx={{ color: '#A78BFA', fontSize: 21 }}
+        />
+
+        <Typography
+          sx={{
+            fontSize: 12.5,
+            fontWeight: 800,
+            letterSpacing: 0.3,
+          }}
+        >
+          Customer Support
+        </Typography>
+      </Box>
+
+      <Stack spacing={1}>
+        <Box
+          component="a"
+          href="tel:+913340001234"
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1.2,
+            color: '#C5C5D8',
+            textDecoration: 'none',
+            fontSize: 12,
+            minHeight: 27,
+            '&:hover': { color: '#A78BFA' },
+          }}
+        >
+          <PhoneOutlinedIcon
+            sx={{ color: '#A78BFA', fontSize: 18 }}
+          />
+          +91 33 4000 1234
+        </Box>
+
+        <Box
+          component="a"
+          href="mailto:support@urbanex.in"
+          sx={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: 1.2,
+            color: '#C5C5D8',
+            textDecoration: 'none',
+            fontSize: 12,
+            minHeight: 27,
+            overflowWrap: 'anywhere',
+            '&:hover': { color: '#A78BFA' },
+          }}
+        >
+          <EmailOutlinedIcon
+            sx={{ color: '#A78BFA', fontSize: 18 }}
+          />
+          support@urbanex.in
+        </Box>
+      </Stack>
+    </Box>
+  </>
+)}
+
 
         {user && (
           <>
@@ -979,7 +1055,7 @@ export default function Navbar({
               mr: { md: 2 },
             }}
           >
-            UrbanService
+            UrbaneX
           </Typography>
 
           {/* Desktop navigation */}

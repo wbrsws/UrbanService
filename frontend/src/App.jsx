@@ -65,7 +65,7 @@ export default function App() {
 
   const handleAuthSuccess = (loggedInUser) => {
     setUser(loggedInUser);
-    setPendingService(null);
+    
 
     if (
       loggedInUser?.role === 'ADMIN' ||

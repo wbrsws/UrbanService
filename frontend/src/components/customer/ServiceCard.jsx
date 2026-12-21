@@ -293,7 +293,7 @@ export default function ServiceCard({ service, onSelectService }) {
     View Details
   </Button>
 
-  <Button
+    {/*<Button
     fullWidth
     variant="contained"
     onClick={() => onSelectService(service)}
@@ -314,8 +314,8 @@ export default function ServiceCard({ service, onSelectService }) {
       },
     }}
   >
-    Book Now
-  </Button>
+    Availability
+  </Button>*/}
 </CardActions>
 
 <ServiceDetailsDialog

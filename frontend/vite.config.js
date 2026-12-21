@@ -15,8 +15,8 @@ export default defineConfig({
       ],
 
       manifest: {
-        name: 'Urban Service',
-        short_name: 'Urban Service',
+        name: 'UrbaneX',
+        short_name: 'UrbaneX',
         description: 'Book your required Service Only',
         theme_color: '#1d2731',
         background_color: '#1d2731',

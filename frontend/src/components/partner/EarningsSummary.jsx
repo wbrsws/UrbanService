@@ -28,7 +28,7 @@ import AccountBalanceRoundedIcon from '@mui/icons-material/AccountBalanceRounded
 import RestartAltRoundedIcon from '@mui/icons-material/RestartAltRounded';
 
 const C = {
-  // Indigo + Purple theme aligned with the UrbanService partner dashboard.
+  // Indigo + Purple theme aligned with the UrbaneX partner dashboard.
   orange: '#4338CA',       // Existing primary token, now indigo
   orangeDark: '#3730A3',
   orangeSoft: '#F1EDFF',

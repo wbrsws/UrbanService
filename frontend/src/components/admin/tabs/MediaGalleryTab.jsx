@@ -871,7 +871,7 @@ useEffect(() => {
                   Media Library
                 </Typography>
                 <Typography variant="body2" sx={{ color: '#65676b', mt: 0.25 }}>
-                  Manage photos, videos and galleries for UrbanService.
+                  Manage photos, videos and galleries for UrbaneX.
                 </Typography>
               </Box>
             </Stack>

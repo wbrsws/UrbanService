@@ -329,7 +329,7 @@ export default function CheckoutDrawer({
       key: keyId,
       amount: order.amount, // in paise
       currency: order.currency || 'INR',
-      name: 'UrbanService',
+      name: 'UrbaneX',
       description: `${service.title} × ${payload.quantity}`,
       order_id: order.id,
       notes: {

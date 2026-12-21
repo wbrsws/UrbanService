@@ -112,11 +112,11 @@ async function dispatchResetOtp({ user, otp }) {
       await transporter.sendMail({
         from: formatFromHeader(),
         to: user.email,
-        subject: 'Your UrbanService Password Reset Code',
+        subject: 'Your UrbaneX Password Reset Code',
         text: `Your password reset OTP is ${otp}. It is valid for 15 minutes.`,
         html: `
           <p>Hello ${user.full_name || 'User'},</p>
-          <p>Your UrbanService password reset code is <strong>${otp}</strong>.</p>
+          <p>Your UrbaneX password reset code is <strong>${otp}</strong>.</p>
           <p>This code expires in 15 minutes. If you did not request a reset, ignore this email.</p>
         `,
       });
@@ -139,7 +139,7 @@ async function dispatchResetOtp({ user, otp }) {
       body: JSON.stringify({
         phone: user.phone,
         otp,
-        message: `Your UrbanService password reset OTP is ${otp}. Valid for 15 minutes.`,
+        message: `Your UrbaneX password reset OTP is ${otp}. Valid for 15 minutes.`,
       }),
     });
 
