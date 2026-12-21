@@ -245,7 +245,7 @@ useEffect(() => {
         <Box
           sx={{
             background:
-              'linear-gradient(140deg, #14D978 0%, #00B85C 55%, #078A49 100%)',
+              'linear-gradient(140deg, #23323f 0%, #1e2447 55%, #0d243a 100%)',
             minHeight: 290,
             px: 3,
             pt: 3,
@@ -264,7 +264,7 @@ useEffect(() => {
               width: 220,
               height: 220,
               borderRadius: '50%',
-              bgcolor: 'rgba(255,255,255,0.10)',
+              bgcolor: 'rgba(28, 46, 66, 0.1)',
               top: -90,
               right: -65,
             }}
@@ -445,7 +445,7 @@ useEffect(() => {
     width: 76,
     height: 76,
     borderRadius: 3,
-    bgcolor: '#0f0f0f',
+    bgcolor: '#162333',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
