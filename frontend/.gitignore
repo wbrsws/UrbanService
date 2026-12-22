@@ -14,6 +14,11 @@ node_modules/
 !.env.example
 !.env.sample
 
+# Backend environment variables
+backend/.env
+
+
+
 # Build output
 dist/
 build/
