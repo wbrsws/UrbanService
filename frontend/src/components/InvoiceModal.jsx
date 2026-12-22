@@ -395,11 +395,7 @@ export default function InvoiceModal({ open, bookingId, onClose }) {
                 <Typography variant="body2">
                   {isCommissionDoc ||
                   activeInvoice.issuer_type === 'PLATFORM'
-<<<<<<< HEAD
                     ? 'UrbaneX Platform'
-=======
-                    ? 'UrbaneX, GSTIN-19AFNPC7139J1Z3'
->>>>>>> 648663b (Update UrbanService application and admin dashboard)
                     : `${booking.partner_name || 'Service Partner'} (Unregistered Supplier via UrbaneX)`}
                 </Typography>
 
