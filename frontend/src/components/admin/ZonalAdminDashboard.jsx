@@ -333,6 +333,7 @@ export default function ZonalAdminDashboard({ currentUser }) {
         <PartnersKycTab
           partners={scopedPartners}
           zones={zones}
+          skillCategories={CATEGORIES}
           handlePartnerUpdate={handlePartnerUpdate}
         />
       )}

@@ -485,17 +485,20 @@ export default function PartnerProfileCard({
   const [profileExpanded, setProfileExpanded] = useState(false);
   const [selectedServiceIds, setSelectedServiceIds] = useState([]);
 
-  // Keep local selections synchronized with dashboard data.
-  useEffect(() => {
-    const initialSelectedIds = services
-      .filter((service) => service.is_enabled !== false)
-      .flatMap((service) =>
-        Array.isArray(service.service_ids) ? service.service_ids : []
-      )
-      .map(String);
+ // Load only previously saved service preferences.
+// Newly created services remain unselected.
+useEffect(() => {
+  const initialSelectedIds = services
+    .filter((service) => service.is_enabled === true)
+    .flatMap((service) =>
+      Array.isArray(service.service_ids)
+        ? service.service_ids
+        : []
+    )
+    .map(String);
 
-    setSelectedServiceIds([...new Set(initialSelectedIds)]);
-  }, [servicePreferences]);
+  setSelectedServiceIds([...new Set(initialSelectedIds)]);
+}, [servicePreferences]);
 
   const initials = partnerName
     .trim()
@@ -520,16 +523,18 @@ export default function PartnerProfileCard({
     });
   };
 
-  const handleResetServicePreferences = () => {
-    const initialSelectedIds = services
-      .filter((service) => service.is_enabled !== false)
-      .flatMap((service) =>
-        Array.isArray(service.service_ids) ? service.service_ids : []
-      )
-      .map(String);
+const handleResetServicePreferences = () => {
+  const savedSelectedIds = services
+    .filter((service) => service.is_enabled === true)
+    .flatMap((service) =>
+      Array.isArray(service.service_ids)
+        ? service.service_ids
+        : []
+    )
+    .map(String);
 
-    setSelectedServiceIds([...new Set(initialSelectedIds)]);
-  };
+  setSelectedServiceIds([...new Set(savedSelectedIds)]);
+};
 
   const handleSaveServicePreferences = () => {
     if (!isVerified || servicePreferencesSaving) return;
@@ -839,6 +844,8 @@ export default function PartnerProfileCard({
             <Divider sx={{ borderColor: C.border }} />
 
             {/* INDIVIDUAL SERVICE PREFERENCES */}
+
+
 
             <ServicePreferencesSection
               services={services}

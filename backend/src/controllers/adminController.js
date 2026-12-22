@@ -721,6 +721,31 @@ export async function updatePartnerAdmin(req, res, next) {
     const hasCommissionRate = Object.prototype.hasOwnProperty.call(body, 'commission_rate');
     const hasPan = Object.prototype.hasOwnProperty.call(body, 'pan_number');
     const hasAadhaarLast4 = Object.prototype.hasOwnProperty.call(body, 'aadhaar_last4');
+    const hasSkills = Object.prototype.hasOwnProperty.call(body, 'skills');
+
+let cleanSkills = [];
+
+if (hasSkills) {
+  if (!Array.isArray(body.skills)) {
+    return res.status(400).json({
+      error: 'Skills must be provided as an array.',
+    });
+  }
+
+  cleanSkills = [
+    ...new Set(
+      body.skills
+        .map((skill) => String(skill ?? '').trim())
+        .filter(Boolean)
+    ),
+  ];
+
+  if (cleanSkills.length > 50) {
+    return res.status(400).json({
+      error: 'Maximum 50 skills are allowed.',
+    });
+  }
+}
     const { zone_ids } = body;
 
     let nextKycStatusArg = null;
@@ -844,14 +869,65 @@ export async function updatePartnerAdmin(req, res, next) {
         );
       }
     }
+    // ---------------------------------------------
+// Update partner skills
+// ---------------------------------------------
 
+if (hasSkills) {
+  // Remove existing skills for this partner.
+  const deleteResult = await client.query(
+    `
+    DELETE FROM partner_skills
+    WHERE partner_id = $1::int;
+    `,
+    [partnerId]
+  );
+
+  console.log(
+    `[Partner Skills] Deleted ${deleteResult.rowCount} old records for partner ${partnerId}`
+  );
+
+  // Insert newly selected skills.
+  if (cleanSkills.length > 0) {
+    const insertResult = await client.query(
+      `
+      INSERT INTO partner_skills (
+        partner_id,
+        category
+      )
+      SELECT
+        $1::int,
+        skill
+      FROM UNNEST($2::text[]) AS skill;
+      `,
+      [partnerId, cleanSkills]
+    );
+
+    console.log(
+      `[Partner Skills] Inserted ${insertResult.rowCount} records for partner ${partnerId}`
+    );
+  }
+}
+
+const { rows: savedSkills } = await client.query(
+  `
+  SELECT category
+  FROM partner_skills
+  WHERE partner_id = $1::int
+  ORDER BY category;
+  `,
+  [partnerId]
+);
     await client.query('COMMIT');
     inTransaction = false;
 
     return res.status(200).json({
-      message: 'Partner settings updated',
-      partner: rows[0],
-    });
+  message: 'Partner settings updated successfully',
+  partner: {
+    ...rows[0],
+    skills: savedSkills.map((row) => row.category),
+  },
+});
   } catch (err) {
     if (inTransaction) {
       await client.query('ROLLBACK').catch(() => {});
@@ -1688,6 +1764,7 @@ const AVAILABLE_REASSIGNMENT_PARTNERS_SQL = `
   WITH booking_data AS (
     SELECT
       b.id,
+      b.service_id,
       b.zone_id,
       b.partner_id,
       b.scheduled_date,
@@ -1763,12 +1840,12 @@ const AVAILABLE_REASSIGNMENT_PARTNERS_SQL = `
 
   WHERE pp.kyc_status = 'VERIFIED'
     AND pp.is_online = TRUE
-    AND NOT EXISTS (
+    AND EXISTS (
   SELECT 1
   FROM partner_service_preferences psp
   WHERE psp.partner_id = pp.id
-    AND psp.service_id = $8
-    AND psp.is_enabled = FALSE
+    AND psp.service_id = b.service_id
+    AND psp.is_enabled = TRUE
 )
 
     AND NOT EXISTS (

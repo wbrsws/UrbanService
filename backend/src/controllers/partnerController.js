@@ -183,30 +183,40 @@ pp.location_updated_at,
     // Fetch individual service preferences for this partner.
 const servicePreferencesRes = await query(
   `
-    SELECT
-      LOWER(TRIM(s.category)) AS category_key,
-      MIN(s.category) AS category,
-      LOWER(TRIM(s.title)) AS service_key,
-      MIN(s.title) AS title,
-      ARRAY_AGG(DISTINCT s.id ORDER BY s.id) AS service_ids,
-      BOOL_AND(COALESCE(psp.is_enabled, TRUE)) AS is_enabled
-    FROM services s
-    JOIN partner_skills ps
-      ON ps.partner_id = $1
-     AND LOWER(TRIM(ps.category)) = LOWER(TRIM(s.category))
-    JOIN partner_zones pz
-      ON pz.partner_id = $1
-     AND pz.zone_id = s.zone_id
-    LEFT JOIN partner_service_preferences psp
-      ON psp.partner_id = $1
-     AND psp.service_id = s.id
-    WHERE s.is_active = TRUE
-    GROUP BY
-      LOWER(TRIM(s.category)),
-      LOWER(TRIM(s.title))
-    ORDER BY
-      MIN(s.category),
-      MIN(s.title);
+    
+SELECT
+  LOWER(TRIM(s.category)) AS category_key,
+  MIN(s.category) AS category,
+  LOWER(TRIM(s.title)) AS service_key,
+  MIN(s.title) AS title,
+  ARRAY_AGG(DISTINCT s.id ORDER BY s.id) AS service_ids,
+
+  BOOL_AND(COALESCE(psp.is_enabled, FALSE)) AS is_enabled
+
+FROM services s
+
+JOIN partner_skills ps
+  ON ps.partner_id = $1
+ AND LOWER(TRIM(ps.category)) = LOWER(TRIM(s.category))
+
+JOIN partner_zones pz
+  ON pz.partner_id = $1
+ AND pz.zone_id = s.zone_id
+
+LEFT JOIN partner_service_preferences psp
+  ON psp.partner_id = $1
+ AND psp.service_id = s.id
+
+WHERE s.is_active = TRUE
+
+GROUP BY
+  LOWER(TRIM(s.category)),
+  LOWER(TRIM(s.title))
+
+ORDER BY
+  MIN(s.category),
+  MIN(s.title);
+
   `,
   [partnerId]
 );

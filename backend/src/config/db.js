@@ -26,6 +26,19 @@ const pool = new Pool({
   connectionTimeoutMillis: 10000,
 });
 
+pool.query(`
+  SELECT
+    current_database() AS database_name,
+    current_user AS database_user,
+    inet_server_addr() AS server_address,
+    inet_server_port() AS server_port
+`)
+.then(({ rows }) => {
+  console.log('BACKEND DATABASE CONNECTION:', rows[0]);
+})
+.catch((err) => {
+  console.error('BACKEND DATABASE CONNECTION FAILED:', err.message);
+});
 
 pool.on('error', (err) => {
   console.error('Unexpected idle PostgreSQL client error:', err);

@@ -171,9 +171,9 @@ export default function AdminDashboardPage({ currentUser }) {
     try {
       const { data } = await axiosClient.get('/admin/overview');
       setOverview(data);
-      if (data.zones?.length > 0) {
+      {/*if (data.zones?.length > 0) {
         setSrvZoneId((prev) => prev || data.zones[0].id);
-      }
+      }*/}
     } catch (err) {
       setError(err.response?.data?.error || 'Failed to load admin overview');
     } finally {
@@ -512,11 +512,12 @@ export default function AdminDashboardPage({ currentUser }) {
 
       {activeTabKey === 'partners' && (
         <PartnersKycTab
-          partners={partners}
-          zones={zones}
-          handlePartnerUpdate={handlePartnerUpdate}
-          openKycModal={openKycModal}
-        />
+  partners={partners}
+  zones={zones}
+  skillCategories={CATEGORIES}
+  handlePartnerUpdate={handlePartnerUpdate}
+  openKycModal={openKycModal}
+/>
       )}
 
       {activeTabKey === 'payouts' && (
