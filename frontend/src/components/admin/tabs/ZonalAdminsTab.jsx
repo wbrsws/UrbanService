@@ -12,6 +12,7 @@ import {
   DialogTitle,
   Divider,
   IconButton,
+  InputAdornment,
   Paper,
   Stack,
   Switch,
@@ -24,11 +25,18 @@ import {
   TextField,
   Tooltip,
   Typography,
+  Accordion,
+  AccordionSummary,
+  AccordionDetails,
 } from '@mui/material';
+
+import ExpandMoreIcon from '@mui/icons-material/ExpandMore';
 import PersonAddIcon from '@mui/icons-material/PersonAdd';
 import EditIcon from '@mui/icons-material/Edit';
 import DeleteOutlineIcon from '@mui/icons-material/DeleteOutlined';
 import RefreshIcon from '@mui/icons-material/Refresh';
+import SearchIcon from '@mui/icons-material/Search';
+import ClearIcon from '@mui/icons-material/Close';
 import axiosClient from '../../../api/axiosClient';
 
 export default function ZonalAdminsTab({ zones = [] }) {
@@ -37,6 +45,7 @@ export default function ZonalAdminsTab({ zones = [] }) {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const [successMsg, setSuccessMsg] = useState('');
+  const [searchTerm, setSearchTerm] = useState('');
 
   // Create form state
   const [createForm, setCreateForm] = useState({
@@ -192,6 +201,20 @@ export default function ZonalAdminsTab({ zones = [] }) {
     }
   };
 
+  const normalizedSearch = searchTerm.trim().toLowerCase();
+
+  const filteredZonalAdmins = zonalAdmins.filter((admin) => {
+    if (!normalizedSearch) return true;
+    const searchableText = [
+      admin.full_name,
+      admin.phone,
+      admin.email,
+      admin.id,
+      ...(admin.assigned_zones || []).flatMap((zone) => [zone.zone_name, zone.city]),
+    ].filter(Boolean).join(' ').toLowerCase();
+    return searchableText.includes(normalizedSearch);
+  });
+
   const handleConfirmDelete = async () => {
     if (!deleteTarget) return;
     setError('');
@@ -223,129 +246,317 @@ export default function ZonalAdminsTab({ zones = [] }) {
       )}
 
       {/* Create Zonal Admin & Allot Zones */}
-      <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2 }}>
-        <Typography variant="subtitle1" fontWeight={700} gutterBottom>
-          Create Zonal Admin &amp; Allot Zones
+<Paper
+  variant="outlined"
+  sx={{
+    borderRadius: 3,
+    overflow: 'hidden',
+    borderColor: 'divider',
+    boxShadow: '0 2px 10px rgba(15, 23, 42, 0.035)',
+  }}
+>
+  <Accordion
+    disableGutters
+    elevation={0}
+    sx={{
+      bgcolor: 'transparent',
+      '&::before': { display: 'none' },
+    }}
+  >
+    {/* Expandable Header */}
+    <AccordionSummary
+      expandIcon={<ExpandMoreIcon />}
+      sx={{
+        px: { xs: 2, sm: 2.5 },
+        py: 0.5,
+        minHeight: 64,
+        '& .MuiAccordionSummary-content': {
+          my: 1.25,
+        },
+      }}
+    >
+      <Box>
+        <Stack
+          direction="row"
+          alignItems="center"
+          spacing={1}
+        >
+          <PersonAddIcon
+            color="primary"
+            sx={{ fontSize: 21 }}
+          />
+
+          <Typography variant="subtitle1" fontWeight={700}>
+            Create Zonal Admin &amp; Allot Zones
+          </Typography>
+
+          <Chip
+            label="New"
+            size="small"
+            color="primary"
+            variant="outlined"
+            sx={{ height: 21, fontSize: 10, fontWeight: 700 }}
+          />
+        </Stack>
+
+        <Typography
+          variant="caption"
+          color="text.secondary"
+          sx={{ display: 'block', mt: 0.4 }}
+        >
+          Create an administrator account and assign service zones.
         </Typography>
-        <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
-          Zonal Admins can monitor bookings, live dispatch tracking, partner KYC, and current
-          partner wallet balances strictly within their allotted zones.
-        </Typography>
+      </Box>
+    </AccordionSummary>
 
-        <Box component="form" onSubmit={handleCreateSubmit}>
-          <Stack spacing={2}>
-            <Stack direction={{ xs: 'column', md: 'row' }} spacing={2}>
-              <TextField
-                label="Full Name"
-                size="small"
-                fullWidth
-                required
-                value={createForm.full_name}
-                onChange={(e) =>
-                  setCreateForm((prev) => ({ ...prev, full_name: e.target.value }))
-                }
-              />
-              <TextField
-                label="Phone Number"
-                size="small"
-                fullWidth
-                required
-                value={createForm.phone}
-                onChange={(e) =>
-                  setCreateForm((prev) => ({ ...prev, phone: e.target.value }))
-                }
-              />
-              <TextField
-                label="Email (Optional)"
-                type="email"
-                size="small"
-                fullWidth
-                value={createForm.email}
-                onChange={(e) =>
-                  setCreateForm((prev) => ({ ...prev, email: e.target.value }))
-                }
-              />
-              <TextField
-                label="Initial Password"
-                type="password"
-                size="small"
-                fullWidth
-                required
-                helperText="Min 6 characters"
-                value={createForm.password}
-                onChange={(e) =>
-                  setCreateForm((prev) => ({ ...prev, password: e.target.value }))
-                }
-              />
-            </Stack>
+    <Divider />
 
-            <Stack
-              direction={{ xs: 'column', md: 'row' }}
-              spacing={2}
-              alignItems={{ md: 'center' }}
-            >
-              <Autocomplete
-                multiple
-                size="small"
-                fullWidth
-                options={zones}
-                getOptionLabel={(option) =>
-                  `${option.zone_name}${option.city ? ` (${option.city})` : ''}`
-                }
-                isOptionEqualToValue={(opt, val) => opt.id === val.id}
-                value={createForm.selectedZones}
-                onChange={(_, newValue) =>
-                  setCreateForm((prev) => ({ ...prev, selectedZones: newValue }))
-                }
-                renderInput={(params) => (
-                  <TextField
-                    {...params}
-                    label="Allot Service Zones"
-                    placeholder="Select one or more zones..."
-                  />
-                )}
-              />
+    {/* Expandable Content */}
+    <AccordionDetails
+      sx={{
+        px: { xs: 2, sm: 2.5 },
+        pt: 2.5,
+        pb: 2.5,
+      }}
+    >
+      <Typography
+        variant="body2"
+        color="text.secondary"
+        sx={{ mb: 2.5 }}
+      >
+        Zonal Admins can monitor bookings, live dispatch tracking,
+        partner KYC, and current partner wallet balances strictly
+        within their allotted zones.
+      </Typography>
 
-              <Button
-                type="submit"
-                variant="contained"
-                startIcon={<PersonAddIcon />}
-                disabled={submitting}
-                sx={{
-                  minWidth: 210,
-                  height: 40,
-                  bgcolor: '#1d2731',
-                  '&:hover': { bgcolor: '#131a21' },
-                }}
-              >
-                {submitting ? 'Creating...' : 'Create Zonal Admin'}
-              </Button>
-            </Stack>
+      <Box component="form" onSubmit={handleCreateSubmit}>
+        <Stack spacing={2.5}>
+
+          {/* Admin Details */}
+          <Stack
+            direction={{ xs: 'column', md: 'row' }}
+            spacing={2}
+          >
+            <TextField
+              label="Full Name"
+              size="small"
+              fullWidth
+              required
+              value={createForm.full_name}
+              onChange={(e) =>
+                setCreateForm((prev) => ({
+                  ...prev,
+                  full_name: e.target.value,
+                }))
+              }
+            />
+
+            <TextField
+              label="Phone Number"
+              size="small"
+              fullWidth
+              required
+              value={createForm.phone}
+              onChange={(e) =>
+                setCreateForm((prev) => ({
+                  ...prev,
+                  phone: e.target.value,
+                }))
+              }
+            />
+
+            <TextField
+              label="Email (Optional)"
+              type="email"
+              size="small"
+              fullWidth
+              value={createForm.email}
+              onChange={(e) =>
+                setCreateForm((prev) => ({
+                  ...prev,
+                  email: e.target.value,
+                }))
+              }
+            />
+
+            <TextField
+              label="Initial Password"
+              type="password"
+              size="small"
+              fullWidth
+              required
+              helperText="Min 6 characters"
+              value={createForm.password}
+              onChange={(e) =>
+                setCreateForm((prev) => ({
+                  ...prev,
+                  password: e.target.value,
+                }))
+              }
+            />
           </Stack>
-        </Box>
-      </Paper>
+
+          <Divider />
+
+          {/* Zone Allotment and Submit */}
+          <Stack
+            direction={{ xs: 'column', md: 'row' }}
+            spacing={2}
+            alignItems={{ md: 'center' }}
+          >
+            <Autocomplete
+              multiple
+              size="small"
+              fullWidth
+              options={zones}
+              getOptionLabel={(option) =>
+                `${option.zone_name}${option.city ? ` (${option.city})` : ''}`
+              }
+              isOptionEqualToValue={(opt, val) =>
+                opt.id === val.id
+              }
+              value={createForm.selectedZones}
+              onChange={(_, newValue) =>
+                setCreateForm((prev) => ({
+                  ...prev,
+                  selectedZones: newValue,
+                }))
+              }
+              renderInput={(params) => (
+                <TextField
+                  {...params}
+                  label="Allot Service Zones"
+                  placeholder="Select one or more zones..."
+                />
+              )}
+            />
+
+            <Button
+              type="submit"
+              variant="contained"
+              startIcon={
+                submitting
+                  ? <CircularProgress size={16} color="inherit" />
+                  : <PersonAddIcon />
+              }
+              disabled={submitting}
+              sx={{
+                minWidth: { xs: '100%', md: 210 },
+                minHeight: 40,
+                borderRadius: 2,
+                textTransform: 'none',
+                fontWeight: 650,
+                bgcolor: '#1d2731',
+                boxShadow: 'none',
+                '&:hover': {
+                  bgcolor: '#131a21',
+                  boxShadow: '0 3px 10px rgba(15,23,42,0.18)',
+                },
+              }}
+            >
+              {submitting ? 'Creating...' : 'Create Zonal Admin'}
+            </Button>
+          </Stack>
+        </Stack>
+      </Box>
+    </AccordionDetails>
+  </Accordion>
+</Paper>
 
       {/* Zonal Admins Directory & Zone Allotment Table */}
       <Paper variant="outlined" sx={{ p: 2.5, borderRadius: 2 }}>
         <Stack
-          direction="row"
+          direction={{ xs: 'column', md: 'row' }}
           justifyContent="space-between"
-          alignItems="center"
-          sx={{ mb: 1.5 }}
+          alignItems={{ xs: 'stretch', md: 'center' }}
+          spacing={1.5}
+          sx={{ mb: 2, width: '100%' }}
         >
-          <Typography variant="subtitle1" fontWeight={700}>
-            Zonal Admins ({zonalAdmins.length})
-          </Typography>
-          <Button
-            size="small"
-            variant="outlined"
-            startIcon={<RefreshIcon />}
-            onClick={fetchZonalAdmins}
-            disabled={loading}
-          >
-            Refresh
-          </Button>
-        </Stack>
+  {/* Section title */}
+  <Stack direction="row" alignItems="center" spacing={1.25}>
+    <Typography variant="subtitle1" fontWeight={700}>
+      Zonal Admins
+    </Typography>
+
+    <Chip
+      size="small"
+      label={`${filteredZonalAdmins.length} of ${zonalAdmins.length}`}
+      color="primary"
+      variant="outlined"
+      sx={{ fontWeight: 600 }}
+    />
+  </Stack>
+
+  {/* Search and Refresh */}
+  <Stack
+    direction={{ xs: 'column', sm: 'row' }}
+    spacing={1}
+    alignItems="center"
+    sx={{
+      width: { xs: '100%', md: 'auto' },
+      ml: { md: 'auto' },
+    }}
+  >
+    <TextField
+      size="small"
+      value={searchTerm}
+      onChange={(event) => setSearchTerm(event.target.value)}
+      placeholder="Search name, phone, email or zone"
+      sx={{
+        width: { xs: '100%', sm: 310, md: 340 },
+        '& .MuiOutlinedInput-root': {
+          bgcolor: 'background.default',
+          borderRadius: 2,
+        },
+      }}
+      slotProps={{
+        input: {
+          startAdornment: (
+            <InputAdornment position="start">
+              <SearchIcon fontSize="small" color="action" />
+            </InputAdornment>
+          ),
+          endAdornment: searchTerm ? (
+            <InputAdornment position="end">
+              <IconButton
+                size="small"
+                aria-label="Clear search"
+                onClick={() => setSearchTerm('')}
+                edge="end"
+              >
+                <ClearIcon fontSize="small" />
+              </IconButton>
+            </InputAdornment>
+          ) : null,
+        },
+      }}
+    />
+
+<Button
+  size="small"
+  variant="outlined"
+  startIcon={
+    loading
+      ? <CircularProgress size={15} color="inherit" />
+      : <RefreshIcon />
+  }
+  onClick={fetchZonalAdmins}
+  disabled={loading}
+  sx={{
+    minWidth: 108,
+    minHeight: 40,
+    borderRadius: 2,
+    textTransform: 'none',
+    fontWeight: 650,
+    flexShrink: 0,
+    ml: 'auto',
+    alignSelf: 'flex-end',
+  }}
+>
+  Refresh
+</Button>
+  </Stack>
+</Stack>
         <Divider sx={{ mb: 2 }} />
 
         {loading ? (
@@ -353,8 +564,23 @@ export default function ZonalAdminsTab({ zones = [] }) {
             <CircularProgress size={28} />
           </Box>
         ) : (
-          <TableContainer>
-            <Table size="small">
+          <TableContainer sx={{ overflowX: 'auto' }}>
+            <Table
+              size="small"
+              sx={{
+                minWidth: 680,
+                '& .MuiTableCell-head': {
+                  bgcolor: 'action.hover',
+                  color: 'text.secondary',
+                  fontSize: 11,
+                  fontWeight: 750,
+                  letterSpacing: '0.04em',
+                  textTransform: 'uppercase',
+                  whiteSpace: 'nowrap',
+                },
+                '& .MuiTableCell-body': { py: 1.5, verticalAlign: 'middle' },
+              }}
+            >
               <TableHead>
                 <TableRow>
                   <TableCell>Zonal Admin</TableCell>
@@ -365,7 +591,7 @@ export default function ZonalAdminsTab({ zones = [] }) {
                 </TableRow>
               </TableHead>
               <TableBody>
-                {zonalAdmins.map((za) => (
+                {filteredZonalAdmins.map((za) => (
                   <TableRow key={za.id} hover>
                     <TableCell>
                       <Typography variant="body2" fontWeight={600}>
@@ -428,10 +654,26 @@ export default function ZonalAdminsTab({ zones = [] }) {
                   </TableRow>
                 ))}
 
-                {zonalAdmins.length === 0 && (
+                {filteredZonalAdmins.length === 0 && (
                   <TableRow>
-                    <TableCell colSpan={5} align="center" sx={{ py: 3 }}>
-                      No Zonal Admins created yet. Use the form above to add one and allot zones.
+                    <TableCell colSpan={5} align="center" sx={{ py: 4 }}>
+                      <Stack spacing={0.75} alignItems="center">
+                        <Typography variant="body2" fontWeight={600}>
+                          {zonalAdmins.length === 0
+                            ? 'No Zonal Admins created yet'
+                            : 'No matching Zonal Admins found'}
+                        </Typography>
+                        <Typography variant="caption" color="text.secondary">
+                          {zonalAdmins.length === 0
+                            ? 'Use the form above to create an admin and allot service zones.'
+                            : 'Try another name, phone number, email address or zone.'}
+                        </Typography>
+                        {searchTerm && (
+                          <Button size="small" onClick={() => setSearchTerm('')} sx={{ mt: 0.5, textTransform: 'none' }}>
+                            Clear search
+                          </Button>
+                        )}
+                      </Stack>
                     </TableCell>
                   </TableRow>
                 )}
