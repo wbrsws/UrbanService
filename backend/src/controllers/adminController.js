@@ -232,11 +232,20 @@ export async function recordPartnerCashSettlement(req, res, next) {
  * GET /api/admin/overview
  * Protected (ADMIN)
  */
+
 export async function getAdminOverview(req, res, next) {
   try {
-    const isGlobal = req.zoneScope?.isGlobal !== false;
-    const zoneIds = Array.isArray(req.zoneScope?.zoneIds) ? req.zoneScope.zoneIds : [];
+    // --------------------------------------------------
+    // 1. ROLE AND ZONE SCOPE
+    // --------------------------------------------------
 
+    const isGlobal = req.zoneScope?.isGlobal !== false;
+
+    const zoneIds = Array.isArray(req.zoneScope?.zoneIds)
+      ? req.zoneScope.zoneIds.map(Number)
+      : [];
+
+    // Zonal Admin without assigned zones
     if (!isGlobal && zoneIds.length === 0) {
       return res.status(200).json({
         zones: [],
@@ -244,6 +253,7 @@ export async function getAdminOverview(req, res, next) {
         partners: [],
         payouts: [],
         ledger: [],
+        servicePreferences: [],
         commissionSummary: {
           total_gross: '0.00',
           total_platform_fee: '0.00',
@@ -253,198 +263,808 @@ export async function getAdminOverview(req, res, next) {
       });
     }
 
-    const zoneFilterParam = isGlobal ? null : zoneIds;
+    // --------------------------------------------------
+    // 2. OPTIONAL SELECTED ZONE VALIDATION
+    // --------------------------------------------------
 
-    const [zonesRes, servicesRes, partnersRes, payoutsRes, ledgerRes, revenueRes] =
-      await Promise.all([
-        query(
-          `
-          SELECT
-            sz.id,
-            sz.zone_name,
-            sz.city,
-            sz.state,
-            sz.is_active,
-            ST_AsGeoJSON(sz.boundary) AS boundary_geojson_text,
-            COUNT(DISTINCT s.id)::int AS service_count,
-            COUNT(DISTINCT pz.partner_id)::int AS partner_count
-          FROM service_zones sz
-          LEFT JOIN services s ON s.zone_id = sz.id AND s.is_active = TRUE
-          LEFT JOIN partner_zones pz ON pz.zone_id = sz.id
-          WHERE sz.is_deleted = FALSE
-            AND ($1::int[] IS NULL OR sz.id = ANY($1::int[]))
-          GROUP BY sz.id
-          ORDER BY sz.id ASC;
-          `,
-          [zoneFilterParam]
-        ),
-        query(
-          `
-          SELECT
-            s.id,
-            s.zone_id,
-            sz.zone_name,
-            s.category,
-            s.title,
-            s.description,
-            s.base_price,
-            s.duration_mins,
-            s.is_active
-          FROM services s
-          JOIN service_zones sz ON sz.id = s.zone_id
-            AND sz.is_deleted = FALSE
-          WHERE ($1::int[] IS NULL OR s.zone_id = ANY($1::int[]))
-          ORDER BY sz.zone_name ASC, s.category ASC, s.title ASC;
-          `,
-          [zoneFilterParam]
-        ),
-        query(
-          `
-          SELECT
-            pp.id,
-            pp.user_id,
-            u.full_name,
-            u.email,
-            u.phone,
-            pp.kyc_status,
-            pp.kyc_doc_type,
-            pp.pan_number,
-            pp.aadhaar_last4,
-            pp.kyc_verified_at,
-            pp.is_online,
-            pp.commission_rate,
-            pp.wallet_balance,
-            pp.experience_years,
-            COALESCE(
-              ARRAY_AGG(DISTINCT ps.category) FILTER (WHERE ps.category IS NOT NULL),
-              '{}'
-            ) AS skills,
-            COALESCE(
-              ARRAY_AGG(DISTINCT pz.zone_id) FILTER (WHERE pz.zone_id IS NOT NULL),
-              '{}'
-            ) AS zone_ids,
-            COALESCE(
-              ARRAY_AGG(DISTINCT sz.zone_name) FILTER (WHERE sz.zone_name IS NOT NULL),
-              '{}'
-            ) AS zone_names
-          FROM partner_profiles pp
-          JOIN users u ON u.id = pp.user_id
-          LEFT JOIN partner_skills ps ON ps.partner_id = pp.id
-          LEFT JOIN partner_zones pz ON pz.partner_id = pp.id
-          LEFT JOIN service_zones sz ON sz.id = pz.zone_id
-          WHERE (
-            $1::int[] IS NULL
-            OR EXISTS (
-              SELECT 1
-              FROM partner_zones pz_scope
-              WHERE pz_scope.partner_id = pp.id
-                AND pz_scope.zone_id = ANY($1::int[])
-            )
-          )
-          GROUP BY pp.id, u.full_name, u.email, u.phone
-          ORDER BY pp.id DESC;
-          `,
-          [zoneFilterParam]
-        ),
-        query(
-          `
-          SELECT
-            pr.id,
-            pr.partner_id,
-            u.full_name AS partner_name,
-            u.phone AS partner_phone,
-            pr.amount,
-            pr.payout_method,
-            pr.account_reference,
-            pr.status,
-            pr.created_at
-          FROM payout_requests pr
-          JOIN partner_profiles pp ON pp.id = pr.partner_id
-          JOIN users u ON u.id = pp.user_id
-          WHERE (
-            $1::int[] IS NULL
-            OR EXISTS (
-              SELECT 1
-              FROM partner_zones pz_scope
-              WHERE pz_scope.partner_id = pp.id
-                AND pz_scope.zone_id = ANY($1::int[])
-            )
-          )
-          ORDER BY
-            CASE pr.status WHEN 'REQUESTED' THEN 1 ELSE 2 END,
-            pr.created_at DESC
-          LIMIT 30;
-          `,
-          [zoneFilterParam]
-        ),
-        query(
-          `
-          SELECT
-            pl.id,
-            pl.partner_id,
-            u.full_name AS partner_name,
-            pl.booking_id,
-            b.booking_code,
-            pl.entry_type,
-            pl.amount,
-            pl.balance_after,
-            pl.remarks,
-            pl.created_at,
-            pl.created_by_user_id,
-            actor.full_name AS updated_by_name,
-            actor.role AS updated_by_role
-          FROM partner_ledger pl
-          JOIN partner_profiles pp ON pp.id = pl.partner_id
-          JOIN users u ON u.id = pp.user_id
-          LEFT JOIN bookings b ON b.id = pl.booking_id
-          LEFT JOIN users actor ON actor.id = pl.created_by_user_id
-          WHERE (
-            $1::int[] IS NULL
-            OR b.zone_id = ANY($1::int[])
-            OR EXISTS (
-              SELECT 1
-              FROM partner_zones pz_scope
-              WHERE pz_scope.partner_id = pp.id
-                AND pz_scope.zone_id = ANY($1::int[])
-            )
-          )
-          ORDER BY pl.created_at DESC, pl.id DESC
-          LIMIT 100;
-          `,
-          [zoneFilterParam]
-        ),
-        query(
-          `
-          SELECT
-            COALESCE(SUM(gross_amount), 0)::numeric(12,2) AS total_gross,
-            COALESCE(SUM(platform_fee), 0)::numeric(12,2) AS total_platform_fee,
-            COALESCE(SUM(partner_earning), 0)::numeric(12,2) AS total_partner_earning,
-            COUNT(*)::int AS completed_jobs
-          FROM bookings
-          WHERE status = 'COMPLETED'
-            AND ($1::int[] IS NULL OR zone_id = ANY($1::int[]));
-          `,
-          [zoneFilterParam]
-        ),
-      ]);
+    const requestedZoneId =
+      req.query.zone_id !== undefined &&
+      req.query.zone_id !== ''
+        ? Number(req.query.zone_id)
+        : null;
 
-    const zones = zonesRes.rows.map((z) => ({
-      ...z,
-      boundary_geojson: z.boundary_geojson_text ? JSON.parse(z.boundary_geojson_text) : null,
+    if (
+      requestedZoneId !== null &&
+      (!Number.isSafeInteger(requestedZoneId) ||
+        requestedZoneId <= 0)
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid zone ID.',
+      });
+    }
+
+    if (
+      requestedZoneId !== null &&
+      !isGlobal &&
+      !zoneIds.includes(requestedZoneId)
+    ) {
+      return res.status(403).json({
+        success: false,
+        error: 'You do not have access to this zone.',
+      });
+    }
+
+    // Apply selected zone consistently across all queries.
+    const effectiveZoneIds =
+      requestedZoneId !== null
+        ? [requestedZoneId]
+        : zoneIds;
+
+    const zoneFilterParam =
+      isGlobal && requestedZoneId === null
+        ? null
+        : effectiveZoneIds;
+
+    // --------------------------------------------------
+    // 3. EXECUTE ALL ADMIN QUERIES
+    // --------------------------------------------------
+
+    const [
+      zonesRes,
+      servicesRes,
+      partnersRes,
+      payoutsRes,
+      ledgerRes,
+      revenueRes,
+      preferencesRes,
+    ] = await Promise.all([
+
+      // -----------------------------------------------
+      // A. SERVICE ZONES
+      // -----------------------------------------------
+
+      query(
+        `
+        SELECT
+          sz.id,
+          sz.zone_name,
+          sz.city,
+          sz.state,
+          sz.is_active,
+          ST_AsGeoJSON(sz.boundary) AS boundary_geojson_text,
+
+          COUNT(DISTINCT s.id)::int AS service_count,
+
+          COUNT(DISTINCT pz.partner_id)::int AS partner_count
+
+        FROM service_zones sz
+
+        LEFT JOIN services s
+          ON s.zone_id = sz.id
+          AND s.is_active = TRUE
+
+        LEFT JOIN partner_zones pz
+          ON pz.zone_id = sz.id
+
+        WHERE sz.is_deleted = FALSE
+          AND (
+            $1::int[] IS NULL
+            OR sz.id = ANY($1::int[])
+          )
+
+        GROUP BY sz.id
+        ORDER BY sz.id ASC;
+        `,
+        [zoneFilterParam]
+      ),
+
+      // -----------------------------------------------
+      // B. SERVICES
+      // -----------------------------------------------
+
+      query(
+        `
+        SELECT
+          s.id,
+          s.zone_id,
+          sz.zone_name,
+          s.category,
+          s.title,
+          s.description,
+          s.base_price,
+          s.duration_mins,
+          s.is_active
+
+        FROM services s
+
+        JOIN service_zones sz
+          ON sz.id = s.zone_id
+          AND sz.is_deleted = FALSE
+
+        WHERE (
+          $1::int[] IS NULL
+          OR s.zone_id = ANY($1::int[])
+        )
+
+        ORDER BY
+          sz.zone_name ASC,
+          s.category ASC,
+          s.title ASC;
+        `,
+        [zoneFilterParam]
+      ),
+
+      // -----------------------------------------------
+      // C. PARTNER PROFILES
+      // -----------------------------------------------
+
+      query(
+        `
+        SELECT
+          pp.id,
+          pp.user_id,
+
+          u.full_name,
+          u.email,
+          u.phone,
+
+          pp.kyc_status,
+          pp.kyc_doc_type,
+          pp.pan_number,
+          pp.aadhaar_last4,
+          pp.kyc_verified_at,
+
+          pp.is_online,
+          pp.commission_rate,
+          pp.wallet_balance,
+          pp.experience_years,
+
+          COALESCE(
+            (
+              SELECT ARRAY_AGG(DISTINCT ps.category)
+              FROM partner_skills ps
+              WHERE ps.partner_id = pp.id
+                AND ps.category IS NOT NULL
+            ),
+            ARRAY[]::text[]
+          ) AS skills,
+
+          COALESCE(
+            (
+              SELECT ARRAY_AGG(DISTINCT pz.zone_id)
+              FROM partner_zones pz
+              WHERE pz.partner_id = pp.id
+            ),
+            ARRAY[]::int[]
+          ) AS zone_ids,
+
+          COALESCE(
+            (
+              SELECT ARRAY_AGG(DISTINCT sz.zone_name)
+              FROM partner_zones pz
+              JOIN service_zones sz
+                ON sz.id = pz.zone_id
+              WHERE pz.partner_id = pp.id
+            ),
+            ARRAY[]::text[]
+          ) AS zone_names
+
+        FROM partner_profiles pp
+
+        JOIN users u
+          ON u.id = pp.user_id
+
+        WHERE (
+          $1::int[] IS NULL
+
+          OR EXISTS (
+            SELECT 1
+            FROM partner_zones pz_scope
+            WHERE pz_scope.partner_id = pp.id
+              AND pz_scope.zone_id = ANY($1::int[])
+          )
+        )
+
+        ORDER BY pp.id DESC;
+        `,
+        [zoneFilterParam]
+      ),
+
+      // -----------------------------------------------
+      // D. PAYOUT REQUESTS
+      // -----------------------------------------------
+
+      query(
+        `
+        SELECT
+          pr.id,
+          pr.partner_id,
+
+          u.full_name AS partner_name,
+          u.phone AS partner_phone,
+
+          pr.amount,
+          pr.payout_method,
+          pr.account_reference,
+          pr.status,
+          pr.created_at
+
+        FROM payout_requests pr
+
+        JOIN partner_profiles pp
+          ON pp.id = pr.partner_id
+
+        JOIN users u
+          ON u.id = pp.user_id
+
+        WHERE (
+          $1::int[] IS NULL
+
+          OR EXISTS (
+            SELECT 1
+            FROM partner_zones pz_scope
+            WHERE pz_scope.partner_id = pp.id
+              AND pz_scope.zone_id = ANY($1::int[])
+          )
+        )
+
+        ORDER BY
+          CASE
+            WHEN pr.status = 'REQUESTED' THEN 1
+            ELSE 2
+          END,
+          pr.created_at DESC
+
+        LIMIT 30;
+        `,
+        [zoneFilterParam]
+      ),
+
+      // -----------------------------------------------
+      // E. PARTNER LEDGER
+      // -----------------------------------------------
+
+      query(
+        `
+        SELECT
+          pl.id,
+          pl.partner_id,
+
+          u.full_name AS partner_name,
+
+          pl.booking_id,
+          b.booking_code,
+
+          pl.entry_type,
+          pl.amount,
+          pl.balance_after,
+          pl.remarks,
+          pl.created_at,
+          pl.created_by_user_id,
+
+          actor.full_name AS updated_by_name,
+          actor.role AS updated_by_role
+
+        FROM partner_ledger pl
+
+        JOIN partner_profiles pp
+          ON pp.id = pl.partner_id
+
+        JOIN users u
+          ON u.id = pp.user_id
+
+        LEFT JOIN bookings b
+          ON b.id = pl.booking_id
+
+        LEFT JOIN users actor
+          ON actor.id = pl.created_by_user_id
+
+        WHERE (
+          $1::int[] IS NULL
+
+          OR b.zone_id = ANY($1::int[])
+
+          OR EXISTS (
+            SELECT 1
+            FROM partner_zones pz_scope
+            WHERE pz_scope.partner_id = pp.id
+              AND pz_scope.zone_id = ANY($1::int[])
+          )
+        )
+
+        ORDER BY
+          pl.created_at DESC,
+          pl.id DESC
+
+        LIMIT 100;
+        `,
+        [zoneFilterParam]
+      ),
+
+      // -----------------------------------------------
+      // F. COMMISSION AND REVENUE SUMMARY
+      // -----------------------------------------------
+
+      query(
+        `
+        SELECT
+          COALESCE(
+            SUM(gross_amount), 0
+          )::numeric(12,2) AS total_gross,
+
+          COALESCE(
+            SUM(platform_fee), 0
+          )::numeric(12,2) AS total_platform_fee,
+
+          COALESCE(
+            SUM(partner_earning), 0
+          )::numeric(12,2) AS total_partner_earning,
+
+          COUNT(*)::int AS completed_jobs
+
+        FROM bookings
+
+        WHERE status = 'COMPLETED'
+
+          AND (
+            $1::int[] IS NULL
+            OR zone_id = ANY($1::int[])
+          );
+        `,
+        [zoneFilterParam]
+      ),
+
+      // -----------------------------------------------
+      // G. PARTNER SERVICE PREFERENCES
+      // -----------------------------------------------
+
+      query(
+        `
+        SELECT
+          psp.partner_id,
+          psp.service_id,
+          psp.is_enabled,
+          psp.updated_at,
+
+          s.title AS service_name,
+          s.category,
+          s.zone_id,
+
+          sz.zone_name
+
+        FROM partner_service_preferences psp
+
+        JOIN services s
+          ON s.id = psp.service_id
+
+        JOIN service_zones sz
+          ON sz.id = s.zone_id
+
+        WHERE psp.is_enabled = TRUE
+
+          AND s.is_active = TRUE
+          AND sz.is_deleted = FALSE
+
+          AND (
+            $1::int[] IS NULL
+
+            OR EXISTS (
+              SELECT 1
+              FROM partner_zones pz_scope
+              WHERE pz_scope.partner_id = psp.partner_id
+                AND pz_scope.zone_id = ANY($1::int[])
+            )
+          )
+
+        ORDER BY
+          psp.partner_id ASC,
+          s.category ASC,
+          s.title ASC;
+        `,
+        [zoneFilterParam]
+      ),
+
+    ]);
+
+    // --------------------------------------------------
+    // 4. FORMAT ZONE GEOMETRY
+    // --------------------------------------------------
+
+    const zones = zonesRes.rows.map((zone) => ({
+      ...zone,
+
+      boundary_geojson: zone.boundary_geojson_text
+        ? JSON.parse(zone.boundary_geojson_text)
+        : null,
     }));
 
+    // --------------------------------------------------
+    // 5. SEND COMPLETE RESPONSE
+    // --------------------------------------------------
+
     return res.status(200).json({
+      success: true,
+
       zones,
+
       services: servicesRes.rows,
+
       partners: partnersRes.rows,
+
       payouts: payoutsRes.rows,
+
       ledger: ledgerRes.rows,
-      commissionSummary: revenueRes.rows[0],
+
+      servicePreferences: preferencesRes.rows,
+
+      commissionSummary: revenueRes.rows[0] || {
+        total_gross: '0.00',
+        total_platform_fee: '0.00',
+        total_partner_earning: '0.00',
+        completed_jobs: 0,
+      },
     });
+
+  } catch (err) {
+    console.error(
+      '[ADMIN OVERVIEW ERROR]',
+      err
+    );
+
+    next(err);
+  }
+}
+
+
+
+
+/**
+ * GET /api/admin/ledger
+ * Complete historical partner ledger with server-side filtering and pagination.
+ */
+
+export async function getAdminLedger(req, res, next) {
+  try {
+    // --------------------------------------------------
+    // 1. ADMIN / ZONAL ADMIN ACCESS SCOPE
+    // --------------------------------------------------
+    const isGlobal = req.zoneScope?.isGlobal !== false;
+
+    const zoneIds = Array.isArray(req.zoneScope?.zoneIds)
+      ? req.zoneScope.zoneIds
+      : [];
+
+    const emptySummary = {
+      total_transactions: 0,
+      total_credits: '0.00',
+      total_debits: '0.00',
+      net_movement: '0.00',
+    };
+
+    if (!isGlobal && zoneIds.length === 0) {
+      return res.status(200).json({
+        success: true,
+        ledger: [],
+        summary: emptySummary,
+        pagination: {
+          page: 1,
+          limit: 10,
+          total: 0,
+          totalPages: 0,
+          hasNextPage: false,
+          hasPreviousPage: false,
+        },
+      });
+    }
+
+    // --------------------------------------------------
+    // 2. PAGINATION
+    // --------------------------------------------------
+    const page = Math.max(
+      1,
+      Number.parseInt(req.query.page, 10) || 1
+    );
+
+    const limit = Math.min(
+      100,
+      Math.max(5, Number.parseInt(req.query.limit, 10) || 10)
+    );
+
+    const offset = (page - 1) * limit;
+
+    // --------------------------------------------------
+    // 3. FILTER PARAMETERS
+    // --------------------------------------------------
+    const partnerId = req.query.partner_id
+      ? Number(req.query.partner_id)
+      : null;
+
+    const fromDate = req.query.from || null;
+    const toDate = req.query.to || null;
+
+    const entryType = req.query.entry_type
+      ? String(req.query.entry_type).trim()
+      : null;
+
+    // Validate real calendar dates in YYYY-MM-DD format
+    const validDate = (value) => {
+      if (!value) return true;
+
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+        return false;
+      }
+
+      const [year, month, day] = value.split('-').map(Number);
+      const date = new Date(Date.UTC(year, month - 1, day));
+
+      return (
+        date.getUTCFullYear() === year &&
+        date.getUTCMonth() === month - 1 &&
+        date.getUTCDate() === day
+      );
+    };
+
+    if (!validDate(fromDate) || !validDate(toDate)) {
+      return res.status(400).json({
+        success: false,
+        error: 'Dates must be valid YYYY-MM-DD values.',
+      });
+    }
+
+    if (fromDate && toDate && fromDate > toDate) {
+      return res.status(400).json({
+        success: false,
+        error: 'From date cannot be later than To date.',
+      });
+    }
+
+    if (
+      req.query.partner_id &&
+      (!Number.isSafeInteger(partnerId) || partnerId <= 0)
+    ) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid partner ID.',
+      });
+    }
+
+    if (entryType && entryType.length > 100) {
+      return res.status(400).json({
+        success: false,
+        error: 'Invalid transaction type.',
+      });
+    }
+
+    // --------------------------------------------------
+    // 4. BUILD COMMON FILTER CONDITIONS
+    // --------------------------------------------------
+    const params = [];
+    const conditions = [];
+
+    const addParam = (value) => {
+      params.push(value);
+      return `$${params.length}`;
+    };
+
+    // Partner filter
+    if (partnerId !== null) {
+      conditions.push(
+        `pl.partner_id = ${addParam(partnerId)}`
+      );
+    }
+
+    // Transaction type filter
+    if (entryType) {
+      conditions.push(
+        `pl.entry_type = ${addParam(entryType)}`
+      );
+    }
+
+    // From date: inclusive, Indian Standard Time
+    if (fromDate) {
+      const p = addParam(fromDate);
+
+      conditions.push(`
+        pl.created_at >=
+        (${p}::date::timestamp AT TIME ZONE 'Asia/Kolkata')
+      `);
+    }
+
+    // To date: inclusive, Indian Standard Time
+    if (toDate) {
+      const p = addParam(toDate);
+
+      conditions.push(`
+        pl.created_at <
+        ((${p}::date + INTERVAL '1 day')
+        AT TIME ZONE 'Asia/Kolkata')
+      `);
+    }
+
+    // Preserve Zonal Admin visibility
+    if (!isGlobal) {
+      const p = addParam(zoneIds);
+
+      conditions.push(`
+        (
+          b.zone_id = ANY(${p}::int[])
+          OR EXISTS (
+            SELECT 1
+            FROM partner_zones pz_scope
+            WHERE pz_scope.partner_id = pp.id
+              AND pz_scope.zone_id = ANY(${p}::int[])
+          )
+        )
+      `);
+    }
+
+    const whereClause = conditions.length
+      ? `WHERE ${conditions.join(' AND ')}`
+      : '';
+
+    // Common joins and conditions for count and summary
+    const commonFrom = `
+      FROM partner_ledger pl
+      JOIN partner_profiles pp
+        ON pp.id = pl.partner_id
+      LEFT JOIN bookings b
+        ON b.id = pl.booking_id
+      ${whereClause}
+    `;
+
+    // --------------------------------------------------
+    // 5. TOTAL MATCHING RECORDS
+    // --------------------------------------------------
+    const countQuery = query(
+      `
+      SELECT COUNT(*)::bigint AS total
+      ${commonFrom}
+      `,
+      params
+    );
+
+    // --------------------------------------------------
+    // 6. DYNAMIC FINANCIAL SUMMARY
+    // Calculated over ALL matching records, not current page
+    // --------------------------------------------------
+    const summaryQuery = query(
+      `
+      SELECT
+        COUNT(*)::bigint AS total_transactions,
+
+        COALESCE(
+          SUM(
+            CASE
+              WHEN pl.amount > 0 THEN pl.amount
+              ELSE 0
+            END
+          ),
+          0
+        )::numeric(20,2) AS total_credits,
+
+        COALESCE(
+          SUM(
+            CASE
+              WHEN pl.amount < 0 THEN ABS(pl.amount)
+              ELSE 0
+            END
+          ),
+          0
+        )::numeric(20,2) AS total_debits,
+
+        COALESCE(
+          SUM(pl.amount),
+          0
+        )::numeric(20,2) AS net_movement
+
+      ${commonFrom}
+      `,
+      params
+    );
+
+    const [countResult, summaryResult] = await Promise.all([
+      countQuery,
+      summaryQuery,
+    ]);
+
+    const total = Number(countResult.rows[0]?.total || 0);
+    const totalPages = Math.ceil(total / limit);
+
+    const summaryRow = summaryResult.rows[0] || {};
+
+    const summary = {
+      total_transactions: Number(
+        summaryRow.total_transactions || 0
+      ),
+      total_credits: String(
+        summaryRow.total_credits || '0.00'
+      ),
+      total_debits: String(
+        summaryRow.total_debits || '0.00'
+      ),
+      net_movement: String(
+        summaryRow.net_movement || '0.00'
+      ),
+    };
+
+    // --------------------------------------------------
+    // 7. FETCH CURRENT PAGE
+    // --------------------------------------------------
+    const limitParam = addParam(limit);
+    const offsetParam = addParam(offset);
+
+    const ledgerResult = await query(
+      `
+      SELECT
+        pl.id,
+        pl.partner_id,
+        u.full_name AS partner_name,
+        pl.booking_id,
+        b.booking_code,
+        pl.entry_type,
+        pl.amount,
+        pl.balance_after,
+        pl.remarks,
+        pl.created_at,
+        pl.created_by_user_id,
+        actor.full_name AS updated_by_name,
+        actor.role AS updated_by_role
+
+      FROM partner_ledger pl
+
+      JOIN partner_profiles pp
+        ON pp.id = pl.partner_id
+
+      JOIN users u
+        ON u.id = pp.user_id
+
+      LEFT JOIN bookings b
+        ON b.id = pl.booking_id
+
+      LEFT JOIN users actor
+        ON actor.id = pl.created_by_user_id
+
+      ${whereClause}
+
+      ORDER BY
+        pl.created_at DESC,
+        pl.id DESC
+
+      LIMIT ${limitParam}
+      OFFSET ${offsetParam}
+      `,
+      params
+    );
+
+    // --------------------------------------------------
+    // 8. RESPONSE
+    // --------------------------------------------------
+    return res.status(200).json({
+      success: true,
+
+      ledger: ledgerResult.rows,
+
+      summary,
+
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasNextPage: page < totalPages,
+        hasPreviousPage: page > 1,
+      },
+    });
+
   } catch (err) {
     next(err);
   }
 }
+
+
+
+
 /**
  * POST /api/admin/zones
  * Body: { zone_name, city, state, boundary_geojson }

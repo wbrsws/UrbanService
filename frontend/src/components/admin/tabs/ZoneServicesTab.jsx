@@ -137,7 +137,7 @@ export default function ZoneServicesTab({
         }}
       >
         <Accordion
-          defaultExpanded
+          defaultExpanded={false}
           disableGutters
           elevation={0}
           sx={{

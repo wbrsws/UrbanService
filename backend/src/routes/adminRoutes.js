@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import {
   getAdminOverview,
+  getAdminLedger,
   createServiceZone,
   toggleServiceZone,
   createZoneService,
@@ -169,6 +170,13 @@ router.get(
   '/media/assets/:mediaId/content',
   requireSuperAdmin,
   getAdminMediaContent
+);
+
+router.get(
+  '/ledger',
+  requireAdminOrZonal,
+  attachZoneScope,
+  getAdminLedger
 );
 
 export default router;

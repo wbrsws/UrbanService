@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import ServiceZonesTab from './tabs/ServiceZonesTab';
 import ZoneServicesTab from './tabs/ZoneServicesTab';
 import PartnersKycTab from './tabs/PartnersKycTab';
-import PayoutsTab from './tabs/PayoutsTab';
+import PartnerProfilesTab from './tabs/PartnerProfilesTab';
 import PartnerLedgerTab from './tabs/PartnerLedgerTab';
 import BookingsTrackingTab from './tabs/BookingsTrackingTab';
 import CashSettlementModal from './CashSettlementModal';
@@ -62,6 +62,7 @@ export default function AdminDashboardPage({ currentUser }) {
     partners: [],
     payouts: [],
     ledger: [],
+     servicePreferences: [],
     commissionSummary: null,
   });
   const [ledgerPartnerFilter, setLedgerPartnerFilter] = useState('ALL');
@@ -94,6 +95,26 @@ export default function AdminDashboardPage({ currentUser }) {
   const [kycStatusInput, setKycStatusInput] = useState('PENDING');
   const [savingKyc, setSavingKyc] = useState(false);
   const [kycError, setKycError] = useState('');
+
+  // Historical partner ledger state
+  const [ledgerRows, setLedgerRows] = useState([]);
+  const [ledgerTotal, setLedgerTotal] = useState(0);
+  const [ledgerPage, setLedgerPage] = useState(0);
+  const [ledgerLimit, setLedgerLimit] = useState(10);
+  const [ledgerLoading, setLedgerLoading] = useState(false);
+  const [ledgerError, setLedgerError] = useState('');
+  const [ledgerFromDate, setLedgerFromDate] = useState('');
+  const [ledgerToDate, setLedgerToDate] = useState('');
+
+//
+const [ledgerEntryType, setLedgerEntryType] = useState('');
+const [ledgerSummary, setLedgerSummary] = useState({
+  total_transactions: 0,
+  total_credits: '0.00',
+  total_debits: '0.00',
+  net_movement: '0.00',
+});
+
 
   const openKycModal = (partner) => {
     setKycPartner(partner);
@@ -181,9 +202,96 @@ export default function AdminDashboardPage({ currentUser }) {
     }
   }, []);
 
+
+const loadHistoricalLedger = useCallback(async () => {
+  setLedgerLoading(true);
+  setLedgerError('');
+
+  try {
+    const params = {
+      page: ledgerPage + 1,
+      limit: ledgerLimit,
+    };
+
+    if (ledgerPartnerFilter !== 'ALL') {
+      params.partner_id = ledgerPartnerFilter;
+    }
+
+    if (ledgerFromDate) {
+      params.from = ledgerFromDate;
+    }
+
+    if (ledgerToDate) {
+      params.to = ledgerToDate;
+    }
+
+    if (ledgerEntryType) {
+      params.entry_type = ledgerEntryType;
+    }
+
+    const { data } = await axiosClient.get('/admin/ledger', {
+      params,
+    });
+
+    setLedgerRows(data.ledger || []);
+    setLedgerTotal(Number(data.pagination?.total || 0));
+
+    setLedgerSummary({
+      total_transactions: Number(
+        data.summary?.total_transactions || 0
+      ),
+      total_credits: String(
+        data.summary?.total_credits || '0.00'
+      ),
+      total_debits: String(
+        data.summary?.total_debits || '0.00'
+      ),
+      net_movement: String(
+        data.summary?.net_movement || '0.00'
+      ),
+    });
+
+  } catch (err) {
+    setLedgerError(
+      err.response?.data?.error ||
+      'Failed to load historical ledger.'
+    );
+
+    setLedgerRows([]);
+    setLedgerTotal(0);
+
+    setLedgerSummary({
+      total_transactions: 0,
+      total_credits: '0.00',
+      total_debits: '0.00',
+      net_movement: '0.00',
+    });
+
+  } finally {
+    setLedgerLoading(false);
+  }
+}, [
+  ledgerPage,
+  ledgerLimit,
+  ledgerPartnerFilter,
+  ledgerFromDate,
+  ledgerToDate,
+  ledgerEntryType,
+]);
+
+
+
   useEffect(() => {
     loadOverview();
   }, [loadOverview]);
+
+  // The Ledger tab is index 4 for both Super Admin and Zonal Admin.
+  // Keep this hook above the loading return to preserve hook order.
+  useEffect(() => {
+    if (tab === 4) {
+      loadHistoricalLedger();
+    }
+  }, [tab, loadHistoricalLedger]);
 
   const handleEditZone = (zone) => {
     setEditingZone(zone);
@@ -321,15 +429,15 @@ export default function AdminDashboardPage({ currentUser }) {
     );
   }
 
-  const { zones = [], services = [], partners = [], payouts = [], ledger = [] } = overview;
+  const { zones = [], services = [], partners = [], payouts = [] } = overview;
 
   // Map visible tab index dynamically so Zonal Admins never see Super-Admin-only tabs
   const visibleTabs = [
     { key: 'zones', label: `Zones (${zones.length})` },
     { key: 'services', label: `Services (${services.length})` },
     { key: 'partners', label: `Partners & KYC (${partners.length})` },
-    { key: 'payouts', label: `Payouts (${payouts.length})` },
-    { key: 'ledger', label: `Ledger (${ledger.length})` },
+    { key: 'partner_profiles', label: `Partner Profiles (${partners.length})` },
+    { key: 'ledger', label: `Ledger (${ledgerTotal})` },
     { key: 'tracking', label: 'Tracking' },
     ...(isSuperAdmin
       ? [
@@ -341,71 +449,6 @@ export default function AdminDashboardPage({ currentUser }) {
   ];
 
   const activeTabKey = visibleTabs[tab]?.key || 'zones';
-
-  const filteredLedger = ledger.filter(
-    (row) =>
-      ledgerPartnerFilter === 'ALL' ||
-      String(row.partner_id) === ledgerPartnerFilter
-  );
-
-  const handleExportLedgerCsv = () => {
-    if (filteredLedger.length === 0) return;
-
-    const escapeCsvCell = (value) => {
-      const str = value === null || value === undefined ? '' : String(value);
-      if (/[",\n\r]/.test(str)) {
-        return `"${str.replace(/"/g, '""')}"`;
-      }
-      return str;
-    };
-
-    const headers = [
-      'Ledger ID',
-      'Date',
-      'Partner ID',
-      'Partner Name',
-      'Booking Code',
-      'Entry Type',
-      'Amount (INR)',
-      'Balance After (INR)',
-      'Remarks',
-    ];
-
-    const rows = filteredLedger.map((row) => [
-      row.id,
-      row.created_at ? new Date(row.created_at).toISOString() : '',
-      row.partner_id,
-      row.partner_name,
-      row.booking_code || '',
-      row.entry_type,
-      Number(row.amount).toFixed(2),
-      Number(row.balance_after).toFixed(2),
-      row.remarks || '',
-    ]);
-
-    const csvContent =
-      '\uFEFF' +
-      [headers, ...rows]
-        .map((line) => line.map(escapeCsvCell).join(','))
-        .join('\r\n');
-
-    const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-    const url = URL.createObjectURL(blob);
-
-    const partnerSlug =
-      ledgerPartnerFilter === 'ALL'
-        ? 'all-partners'
-        : `partner-${ledgerPartnerFilter}`;
-    const dateStamp = new Date().toISOString().split('T')[0];
-
-    const link = document.createElement('a');
-    link.href = url;
-    link.setAttribute('download', `partner-ledger-${partnerSlug}-${dateStamp}.csv`);
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
-  };
 
   return (
     <Container maxWidth="lg" sx={{ py: 4 }}>
@@ -520,23 +563,47 @@ export default function AdminDashboardPage({ currentUser }) {
 />
       )}
 
-      {activeTabKey === 'payouts' && (
-        <PayoutsTab payouts={payouts} handlePayoutAction={handlePayoutAction} />
-      )}
+  {activeTabKey === 'partner_profiles' && (
+  <PartnerProfilesTab
+    partners={partners}
+    zones={zones}
+    servicePreferences={overview.servicePreferences || []}
+  />
+)}
 
       {activeTabKey === 'ledger' && (
-        <PartnerLedgerTab
-          overview={overview}
-          partners={partners}
-          filteredLedger={filteredLedger}
-          ledgerPartnerFilter={ledgerPartnerFilter}
-          setLedgerPartnerFilter={setLedgerPartnerFilter}
-          settlementPartnerId={settlementPartnerId}
-          setSettlementPartnerId={setSettlementPartnerId}
-          setSettlementTarget={setSettlementTarget}
-          handleExportLedgerCsv={handleExportLedgerCsv}
-        />
-      )}
+  <PartnerLedgerTab
+    overview={overview}
+    partners={partners}
+    filteredLedger={ledgerRows}
+    ledgerTotal={ledgerTotal}
+    ledgerPage={ledgerPage}
+    ledgerLimit={ledgerLimit}
+    ledgerLoading={ledgerLoading}
+    ledgerError={ledgerError}
+    setLedgerPage={setLedgerPage}
+    setLedgerLimit={setLedgerLimit}
+    ledgerFromDate={ledgerFromDate}
+    ledgerToDate={ledgerToDate}
+    setLedgerFromDate={setLedgerFromDate}
+    setLedgerToDate={setLedgerToDate}
+    ledgerPartnerFilter={ledgerPartnerFilter}
+    setLedgerPartnerFilter={(value) => {
+      setLedgerPartnerFilter(value);
+      setLedgerPage(0);
+    }}
+    settlementPartnerId={settlementPartnerId}
+    setSettlementPartnerId={setSettlementPartnerId}
+    setSettlementTarget={setSettlementTarget}
+    onRefresh={loadHistoricalLedger}
+    ledgerSummary={ledgerSummary}
+ledgerEntryType={ledgerEntryType}
+setLedgerEntryType={(value) => {
+  setLedgerEntryType(value);
+  setLedgerPage(0);
+}}
+  />
+)}
 
       {activeTabKey === 'tracking' && <BookingsTrackingTab />}
 
@@ -682,7 +749,7 @@ export default function AdminDashboardPage({ currentUser }) {
         partner={settlementTarget}
         onClose={() => setSettlementTarget(null)}
         onSettled={async () => {
-          await loadOverview();
+          await Promise.all([loadOverview(), loadHistoricalLedger()]);
           setSettlementTarget(null);
           setSettlementPartnerId('');
         }}

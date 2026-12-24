@@ -464,13 +464,12 @@ const renderList = (rows, color = COLORS.green) => {
           </Card>
 
           <Card elevation={0} sx={{ p: { xs: 1.8, sm: 2.5 }, borderRadius: 2.5, border: `1px solid ${COLORS.border}`, mb: 2.5 }}>
-            {sectionTitle('Choose Your Options', 'Select the required package variants and service options.')}
             {optionGroups.length ? <Stack spacing={2}>
               {optionGroups.map((group) => {
                 const chosen = getGroupSelections(group);
                 const min = Number(group.min_selections || 0);
                 const max = Number(group.max_selections || (group.selection_type === 'SINGLE' ? 1 : 99));
-                return <Box key={group.id} sx={{ p: 1.7, border: `1px solid ${COLORS.border}`, borderRadius: 2, bgcolor: '#fff' }}>
+                return <Box key={group.id} >
                   <Box sx={{ display: 'flex', justifyContent: 'space-between', gap: 1, alignItems: 'flex-start' }}>
                     <Box><Typography fontWeight={800} color={COLORS.text}>{group.group_name}</Typography>
                       {group.description && <Typography fontSize={11} color={COLORS.muted} mt={0.4}>{group.description}</Typography>}

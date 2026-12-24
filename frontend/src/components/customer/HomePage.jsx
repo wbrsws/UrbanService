@@ -45,10 +45,10 @@ const matchesServiceSection = (service, section) => {
     /\b(clean|cleaning|housekeeping|bathroom|sofa|deep clean)\b/i;
 
   const servicingKeywords =
-    /\b(service|servicing|repair|electrical|electrician|plumb|ac|air condition|appliance|carpenter)\b/i;
+    /\b(pipe|wash|gas|service|install|servicing|repair|electrical|electrician|plumb|ac|air condition|appliance|carpenter)\b/i;
 
   const salonKeywords =
-    /\b(salon|beauty|hair|makeup|groom|spa|facial|barber)\b/i;
+    /\b(salon|beauty|hair|makeup|groom|spa|facial|barber|skin|pedicure|manicure)\b/i;
 
   if (section === 'CLEANING') {
     return cleaningKeywords.test(searchText);

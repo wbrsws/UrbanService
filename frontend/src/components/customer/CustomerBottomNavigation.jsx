@@ -9,6 +9,7 @@ import {
 import HomeRoundedIcon from '@mui/icons-material/HomeRounded';
 import CleaningServicesRoundedIcon from '@mui/icons-material/CleaningServicesRounded';
 import BuildRoundedIcon from '@mui/icons-material/BuildRounded';
+import Face4Icon from '@mui/icons-material/Face4';
 import ContentCutRoundedIcon from '@mui/icons-material/ContentCutRounded';
 import AppsRoundedIcon from '@mui/icons-material/AppsRounded';
 
@@ -31,14 +32,14 @@ const navigationItems = [
     icon: CleaningServicesRoundedIcon,
   },
   {
-    label: 'Servicing',
+    label: 'Upkeep',
     value: 'SERVICING',
     icon: BuildRoundedIcon,
   },
   {
     label: 'Salon',
     value: 'SALON',
-    icon: ContentCutRoundedIcon,
+    icon: Face4Icon,
   },
   {
     label: 'Other Services',
