@@ -115,7 +115,6 @@ const [ledgerSummary, setLedgerSummary] = useState({
   net_movement: '0.00',
 });
 
-
   const openKycModal = (partner) => {
     setKycPartner(partner);
     setKycPan(partner.pan_number || '');
