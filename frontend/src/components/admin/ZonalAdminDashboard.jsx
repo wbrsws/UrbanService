@@ -17,6 +17,7 @@ import {
 import RefreshIcon from '@mui/icons-material/Refresh';
 
 import PartnersKycTab from './tabs/PartnersKycTab';
+import PartnerProfilesTab from './tabs/PartnerProfilesTab';
 import PartnerLedgerTab from './tabs/PartnerLedgerTab';
 import BookingsTrackingTab from './tabs/BookingsTrackingTab';
 import CashSettlementModal from './CashSettlementModal';
@@ -45,12 +46,13 @@ export default function ZonalAdminDashboard({ currentUser }) {
   // --------------------------------------------------
   const [activeTab, setActiveTab] = useState(0);
 
-  const [overview, setOverview] = useState({
-    zones: [],
-    partners: [],
-    ledger: [],
-    commissionSummary: null,
-  });
+const [overview, setOverview] = useState({
+  zones: [],
+  partners: [],
+  ledger: [],
+  servicePreferences: [],
+  commissionSummary: null,
+});
 
   const [selectedZoneId, setSelectedZoneId] = useState('ALL');
 
@@ -95,11 +97,14 @@ export default function ZonalAdminDashboard({ currentUser }) {
       const { data } = await axiosClient.get('/admin/overview');
 
       setOverview({
-        zones: Array.isArray(data?.zones) ? data.zones : [],
-        partners: Array.isArray(data?.partners) ? data.partners : [],
-        ledger: Array.isArray(data?.ledger) ? data.ledger : [],
-        commissionSummary: data?.commissionSummary || null,
-      });
+              zones: Array.isArray(data?.zones) ? data.zones : [],
+              partners: Array.isArray(data?.partners) ? data.partners : [],
+              ledger: Array.isArray(data?.ledger) ? data.ledger : [],
+              servicePreferences: Array.isArray(data?.servicePreferences)
+                ? data.servicePreferences
+                : [],
+              commissionSummary: data?.commissionSummary || null,
+            });
     } catch (err) {
       setError(
         err.response?.data?.error ||
@@ -249,7 +254,7 @@ export default function ZonalAdminDashboard({ currentUser }) {
   // Fetch ledger whenever the ledger tab is active and a filter,
   // page, page size or selected zone changes.
   useEffect(() => {
-    if (activeTab === 2) {
+    if (activeTab === 3) {
       loadHistoricalLedger();
     }
   }, [activeTab, loadHistoricalLedger]);
@@ -266,7 +271,7 @@ export default function ZonalAdminDashboard({ currentUser }) {
       setNotice('Zone partner updated.');
       await loadZoneOverview(false);
 
-      if (activeTab === 2) {
+      if (activeTab === 3) {
         await loadHistoricalLedger();
       }
     } catch (err) {
@@ -293,7 +298,7 @@ export default function ZonalAdminDashboard({ currentUser }) {
   const handleDashboardRefresh = async () => {
     await loadZoneOverview(true);
 
-    if (activeTab === 2) {
+    if (activeTab === 3) {
       await loadHistoricalLedger();
     }
   };
@@ -309,7 +314,7 @@ export default function ZonalAdminDashboard({ currentUser }) {
     await loadZoneOverview(false);
 
     // Refresh ledger using the current selected zone and filters.
-    if (activeTab === 2) {
+    if (activeTab === 3) {
       await loadHistoricalLedger();
     }
   };
@@ -644,28 +649,38 @@ export default function ZonalAdminDashboard({ currentUser }) {
         </Paper>
       </Box>
 
-      {/* --------------------------------------------------
-          NAVIGATION TABS
-      -------------------------------------------------- */}
-      <Box
-        sx={{
-          borderBottom: 1,
-          borderColor: 'divider',
-          mb: 3,
-        }}
-      >
-        <Tabs
-          value={activeTab}
-          onChange={(_, value) => setActiveTab(value)}
-          variant="scrollable"
-          scrollButtons="auto"
-          allowScrollButtonsMobile
-        >
-          <Tab label="Bookings & Tracking" />
-          <Tab label={`Partners & Wallets (${scopedPartners.length})`} />
-          <Tab label={`Zone Ledger (${ledgerTotal})`} />
-        </Tabs>
-      </Box>
+{/* --------------------------------------------------
+    NAVIGATION TABS
+-------------------------------------------------- */}
+<Box
+  sx={{
+    borderBottom: 1,
+    borderColor: 'divider',
+    mb: 3,
+  }}
+>
+  <Tabs
+    value={activeTab}
+    onChange={(_, value) => setActiveTab(value)}
+    variant="scrollable"
+    scrollButtons="auto"
+    allowScrollButtonsMobile
+  >
+    <Tab label="Bookings & Tracking" />
+
+    <Tab
+      label={`Partners & KYC (${scopedPartners.length})`}
+    />
+
+    <Tab
+      label={`Partner Profiles (${scopedPartners.length})`}
+    />
+
+    <Tab
+      label={`Zone Ledger (${ledgerTotal})`}
+    />
+  </Tabs>
+</Box>
 
       {/* --------------------------------------------------
           BOOKINGS AND TRACKING
@@ -689,10 +704,20 @@ export default function ZonalAdminDashboard({ currentUser }) {
         />
       )}
 
+{/* --------------------------------------------------
+    PARTNER PROFILES
+-------------------------------------------------- */}
+{activeTab === 2 && (
+  <PartnerProfilesTab
+    partners={scopedPartners}
+    zones={zones}
+    servicePreferences={overview.servicePreferences || []}
+  />
+)}
       {/* --------------------------------------------------
           HISTORICAL ZONE LEDGER
       -------------------------------------------------- */}
-      {activeTab === 2 && (
+      {activeTab === 3 && (
         <Stack spacing={2}>
           {ledgerError && (
             <Alert
