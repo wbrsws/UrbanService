@@ -696,11 +696,14 @@ const [overview, setOverview] = useState({
           PARTNERS AND KYC
       -------------------------------------------------- */}
       {activeTab === 1 && (
-        <PartnersKycTab
-          partners={scopedPartners}
-          zones={zones}
-          skillCategories={CATEGORIES}
-          handlePartnerUpdate={handlePartnerUpdate}
+        
+           <PartnersKycTab
+    partners={scopedPartners}
+    zones={zones}
+    skillCategories={CATEGORIES}
+    handlePartnerUpdate={handlePartnerUpdate}
+    isZoneReadOnly={true}
+
         />
       )}
 
