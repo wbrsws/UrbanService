@@ -37,6 +37,7 @@ export default function PartnersKycTab({
   skillCategories = [],
   handlePartnerUpdate,
   openKycModal,
+  isZoneReadOnly = false,
 }) {
   const [search, setSearch] = useState('');
   const [zoneFilter, setZoneFilter] = useState('ALL');
@@ -234,40 +235,65 @@ export default function PartnersKycTab({
     );
   };
 
- const renderZoneEditor = (partner) => {
+const renderZoneEditor = (partner) => {
   const assignedZones = zones.filter((zone) =>
     (partner.zone_ids || []).some(
       (id) => String(id) === String(zone.id)
     )
   );
 
+  // Read-only for Zonal Admin
+  if (isZoneReadOnly) {
+    return (
+      <Stack direction="row" spacing={0.5} flexWrap="wrap" useFlexGap>
+        {assignedZones.length > 0 ? (
+          assignedZones.map((zone) => (
+            <Chip
+              key={zone.id}
+              label={zone.zone_name}
+              size="small"
+              color="primary"
+              variant="outlined"
+            />
+          ))
+        ) : (
+          <Typography variant="caption" color="text.secondary">
+            No zone assigned
+          </Typography>
+        )}
+      </Stack>
+    );
+  }
+
+  // Editable for normal Admin
   return (
-    <Stack
-      direction="row"
-      spacing={0.5}
-      flexWrap="wrap"
-      useFlexGap
-    >
-      {assignedZones.length > 0 ? (
-        assignedZones.map((zone) => (
-          <Chip
-            key={zone.id}
-            label={zone.zone_name}
-            size="small"
-            variant="outlined"
-            color="primary"
-            sx={{
-              fontWeight: 600,
-              borderRadius: 1.5,
-            }}
-          />
-        ))
-      ) : (
-        <Typography variant="caption" color="text.secondary">
-          No zone assigned
-        </Typography>
-      )}
-    </Stack>
+    <FormControl size="small" fullWidth>
+      <InputLabel>Zones</InputLabel>
+      <Select
+        multiple
+        value={partner.zone_ids || []}
+        input={<OutlinedInput label="Zones" />}
+        onChange={(e) =>
+          handlePartnerUpdate(partner.id, {
+            zone_ids: e.target.value,
+          })
+        }
+        renderValue={(selected) =>
+          zones
+            .filter((z) =>
+              selected.some((id) => String(id) === String(z.id))
+            )
+            .map((z) => z.zone_name)
+            .join(', ')
+        }
+      >
+        {zones.map((z) => (
+          <MenuItem key={z.id} value={z.id}>
+            {z.zone_name}
+          </MenuItem>
+        ))}
+      </Select>
+    </FormControl>
   );
 };
 
